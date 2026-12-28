@@ -7,7 +7,7 @@ from pathlib import Path
 CONFIG = Path(".config")
 OVERRIDES = Path("r619ac/overrides.config")
 
-SYM_RE = re.compile(r"^(?:#\s+)?(CONFIG_[A-Za-z0-9_]+)(?:=.*|\s+is\s+not\s+set)?\s*$")
+SYM_RE = re.compile(r"^(?:#\s+)?(CONFIG_[A-Za-z0-9_-]+)(?:=.*|\s+is\s+not\s+set)?\s*$")
 
 CORE_REQUIRED = [
     "CONFIG_TARGET_ipq40xx",

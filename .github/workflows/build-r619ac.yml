@@ -56,7 +56,7 @@ jobs:
           grep -E '^CONFIG_TARGET' .config | head -60 || true
           python3 r619ac/apply_config.py verify
           echo "----- key symbols -----"
-          grep -E '^CONFIG_(TARGET_DEVICE_ipq40xx|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc)|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|ath|mac80211|cfg80211)|PACKAGE_(samba4-server|vsftpd))' .config
+          grep -E '^CONFIG_(TARGET_ipq40xx_generic_DEVICE|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc)|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|ath|mac80211|cfg80211)|PACKAGE_(samba4-server|vsftpd))' .config
 
       - name: Apply default settings (Argon theme)
         run: |

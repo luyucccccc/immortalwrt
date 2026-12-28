@@ -12,7 +12,7 @@ SYM_RE = re.compile(r"^(?:#\s+)?(CONFIG_[A-Za-z0-9_-]+)(?:=.*|\s+is\s+not\s+set)
 CORE_REQUIRED = [
     "CONFIG_TARGET_ipq40xx",
     "CONFIG_TARGET_ipq40xx_generic",
-    "CONFIG_TARGET_DEVICE_ipq40xx_generic_DEVICE_p2w_r619ac-128m",
+    "CONFIG_TARGET_ipq40xx_generic_DEVICE_p2w_r619ac-128m",
     "CONFIG_PACKAGE_luci",
     "CONFIG_PACKAGE_luci-theme-argon",
     "CONFIG_PACKAGE_luci-proto-ipv6",

@@ -26,6 +26,8 @@ CORE_REQUIRED = [
     "CONFIG_PACKAGE_kmod-ath10k-ct",
     "CONFIG_PACKAGE_ath10k-firmware-qca4019-ct",
     "CONFIG_PACKAGE_kmod-hwmon-core",
+    "CONFIG_PACKAGE_kmod-zram",
+    "CONFIG_PACKAGE_zram-swap",
 ]
 
 CORE_DISABLED = [

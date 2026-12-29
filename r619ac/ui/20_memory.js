@@ -2,5 +2,5 @@
 return baseclass.extend({title:_('Memory'),load:function(){return L.resolveDefault(callSystemInfo(),{});},render:function(systeminfo){var mem=L.isObject(systeminfo.memory)?systeminfo.memory:{},swap=L.isObject(systeminfo.swap)?systeminfo.swap:{};var fields=[_('Used'),(mem.total&&mem.available)?(mem.total-mem.free-mem.buffered-mem.cached):null,mem.total,];if(mem.buffered)
 fields.push(_('Buffered'),mem.buffered,mem.total);if(mem.cached)
 fields.push(_('Cached'),mem.cached,mem.total);if(swap.total>0)
-fields.push(_('Swap used'),swap.total-swap.free,swap.total);var table=E('table',{'class':'table memory'});for(var i=0;i<fields.length;i+=3){table.appendChild(E('tr',{'class':'tr'},[E('td',{'class':'td left','width':'33%'},[fields[i]]),E('td',{'class':'td left'},[(fields[i+1]!=null)?progressbar(fields[i+1],fields[i+2],true):'?'])]));}
+fields.push(_('已用交换区'),swap.total-swap.free,swap.total);var table=E('table',{'class':'table memory'});for(var i=0;i<fields.length;i+=3){table.appendChild(E('tr',{'class':'tr'},[E('td',{'class':'td left','width':'33%'},[fields[i]]),E('td',{'class':'td left'},[(fields[i+1]!=null)?progressbar(fields[i+1],fields[i+2],true):'?'])]));}
 return table;}});

@@ -89,6 +89,7 @@ jobs:
                   f.write("\n")
           PY
           mkdir -p files/etc/uci-defaults
+          cp r619ac/sysupgrade.conf files/etc/sysupgrade.conf
           cat > files/etc/uci-defaults/99-r619ac-defaults <<'EOF'
           #!/bin/sh
           if [ -f /etc/config/luci ]; then

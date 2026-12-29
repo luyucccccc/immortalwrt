@@ -44,6 +44,71 @@ jobs:
           cp -r turboacc-src/luci-app-turboacc package/
           rm -rf turboacc-src
 
+      - name: Sync LuCI UI customizations
+        run: |
+          STATUS_INC="feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include"
+          cp r619ac/ui/29_ports.js "$STATUS_INC/29_ports.js"
+          rm -f "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
+          python3 - <<'PY'
+          import json
+          edits = [
+              ("feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json",
+               ["admin/network/wireless"]),
+              ("feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json",
+               ["admin/status/realtime/wireless", "admin/status/channel_analysis"]),
+          ]
+          for path, keys in edits:
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              for k in keys:
+                  data.pop(k, None)
+              with open(path, "w", encoding="utf-8") as f:
+                  json.dump(data, f, ensure_ascii=False, indent="\t")
+                  f.write("\n")
+          PY
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-r619ac-defaults <<'EOF'
+          #!/bin/sh
+          if [ -f /etc/config/luci ]; then
+            uci set luci.main.lang='zh-cn'
+            uci set luci.main.mediaurlbase='/luci-static/argon'
+            uci commit luci
+          fi
+
+          # Ensure board.json exists so LuCI port status works on first boot
+          if [ ! -s /etc/board.json ]; then
+            /bin/board_detect /etc/board.json 2>/dev/null || true
+          fi
+
+          # Radio-only wireless config: load ath10k firmware so hwmon exposes SoC
+          # temperature, without creating any wifi-iface / SSID / hostapd instance.
+          cat > /etc/config/wireless <<'WEOF'
+
+          config wifi-device 'radio0'
+          	option type 'mac80211'
+          	option path 'platform/soc/a000000.wifi'
+          	option band '2g'
+          	option channel '1'
+          	option disabled '0'
+
+          config wifi-device 'radio1'
+          	option type 'mac80211'
+          	option path 'platform/soc/a800000.wifi'
+          	option band '5g'
+          	option channel '36'
+          	option disabled '0'
+          WEOF
+
+          rm -f /etc/config/ddns
+          /sbin/wifi up >/dev/null 2>&1 || true
+          exit 0
+          EOF
+          chmod +x files/etc/uci-defaults/99-r619ac-defaults
+          echo "--- UI sync check ---"
+          ls -l "$STATUS_INC"/29_ports.js
+          ls "$STATUS_INC"/60_wifi.js "$STATUS_INC"/70_ddns.js 2>&1 || true
+          grep -o 'admin/network/wireless' feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json || echo "wireless menu removed"
+
       - name: Generate and verify .config
         run: |
           cp r619ac/seed.config .config
@@ -56,27 +121,13 @@ jobs:
           grep -E '^CONFIG_TARGET' .config | head -60 || true
           python3 r619ac/apply_config.py verify
           echo "----- key symbols -----"
-          grep -E '^CONFIG_(TARGET_ipq40xx_generic_DEVICE|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc)|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|ath|mac80211|cfg80211)|PACKAGE_(samba4-server|vsftpd))' .config
-
-      - name: Apply default settings (Argon theme)
-        run: |
-          mkdir -p files/etc/uci-defaults
-          cat > files/etc/uci-defaults/99-r619ac-defaults <<'EOF'
-          #!/bin/sh
-          if [ -f /etc/config/luci ]; then
-            uci set luci.main.lang='zh-cn'
-            uci set luci.main.mediaurlbase='/luci-static/argon'
-            uci commit luci
-          fi
-          exit 0
-          EOF
-          chmod +x files/etc/uci-defaults/99-r619ac-defaults
+          grep -E '^CONFIG_(TARGET_ipq40xx_generic_DEVICE|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc|diskman)|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|ath10k-ct|hwmon-core)|PACKAGE_(samba4-server|vsftpd|wpad-openssl|hostapd-common|luci-app-ddns))' .config
 
       - name: Cache downloads
         uses: actions/cache@v4
         with:
           path: dl
-          key: r619ac-dl-${{ hashFiles('r619ac/overrides.config', 'r619ac/seed.config') }}
+          key: r619ac-dl-${{ hashFiles('r619ac/overrides.config', 'r619ac/seed.config', 'r619ac/ui/**') }}
           restore-keys: |
             r619ac-dl-
 

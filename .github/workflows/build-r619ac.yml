@@ -65,6 +65,19 @@ jobs:
           print("argon port css removed:", end - start, "bytes")
           PY
 
+          # Match legacy Kwrt login form placement (Argon 2.4.3 layout)
+          cat >> "$ARGON_CSS" <<'CSSEOF'
+
+          /* Align login form placement with legacy Kwrt (Argon 2.4.3) layout */
+          .login-page .login-form .form-login {
+          	margin-block-start: clamp(2rem, 17.3vh, 11rem);
+          	margin-block-end: auto;
+          }
+          .login-page .login-form .form-login .cbi-button-apply {
+          	letter-spacing: 0.8rem;
+          }
+          CSSEOF
+
           python3 - <<'PY'
           import json
           edits = [

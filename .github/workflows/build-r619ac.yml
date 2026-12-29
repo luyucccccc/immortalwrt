@@ -47,8 +47,8 @@ jobs:
       - name: Sync LuCI UI customizations
         run: |
           STATUS_INC="feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include"
-          cp r619ac/ui/29_ports.js "$STATUS_INC/29_ports.js"
-          rm -f "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
+          cp r619ac/ui/26_ports.js "$STATUS_INC/26_ports.js"
+          rm -f "$STATUS_INC/29_ports.js" "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
 
           # Restore legacy compact port status view (disable Argon 3.1.x TX/RX card rewrite)
           ARGON_RES="feeds/luci/themes/luci-theme-argon/htdocs/luci-static/resources"
@@ -121,8 +121,8 @@ jobs:
           EOF
           chmod +x files/etc/uci-defaults/99-r619ac-defaults
           echo "--- UI sync check ---"
-          ls -l "$STATUS_INC"/29_ports.js
-          ls "$STATUS_INC"/60_wifi.js "$STATUS_INC"/70_ddns.js 2>&1 || true
+          ls -l "$STATUS_INC"/26_ports.js
+          ls "$STATUS_INC"/29_ports.js "$STATUS_INC"/60_wifi.js "$STATUS_INC"/70_ddns.js 2>&1 || true
           grep -o 'admin/network/wireless' feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json || echo "wireless menu removed"
 
       - name: Generate and verify .config

@@ -48,6 +48,7 @@ jobs:
         run: |
           STATUS_INC="feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include"
           cp r619ac/ui/26_ports.js "$STATUS_INC/26_ports.js"
+          cp r619ac/ui/20_memory.js "$STATUS_INC/20_memory.js"
           rm -f "$STATUS_INC/29_ports.js" "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
 
           # Replace Argon 3.1.x with full legacy Kwrt Argon 2.4.3 WebUI
@@ -131,7 +132,7 @@ jobs:
           chmod +x files/etc/uci-defaults/98-r619ac-op-entry
 
           echo "--- UI sync check ---"
-          ls -l "$STATUS_INC"/26_ports.js
+          ls -l "$STATUS_INC"/26_ports.js "$STATUS_INC"/20_memory.js
           ls "$STATUS_INC"/29_ports.js "$STATUS_INC"/60_wifi.js "$STATUS_INC"/70_ddns.js 2>&1 || true
           grep -o 'admin/network/wireless' feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json || echo "wireless menu removed"
           grep -c 'duser' feeds/luci/themes/luci-theme-argon/ucode/template/themes/argon/login_form.ut || echo "default username removed"

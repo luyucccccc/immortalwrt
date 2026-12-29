@@ -1,0 +1,34 @@
+#!/bin/sh
+# /op security entry gate:
+# - /www/cgi-bin/luci is wrapped with a token gate (see gate.tpl.uc)
+# - only requests to /op (alias -> /cgi-bin/op -> luci) or carrying the
+#   op_entry cookie issued by /op are allowed; all other web paths get 403
+# - random token is generated once and persisted in /etc/op-entry/token
+
+OPDIR=/etc/op-entry
+TPL="$OPDIR/gate.tpl.uc"
+TOKEN_FILE="$OPDIR/token"
+
+mkdir -p "$OPDIR"
+chmod 700 "$OPDIR"
+
+if [ ! -s "$TOKEN_FILE" ]; then
+	dd if=/dev/urandom bs=24 count=1 2>/dev/null | hexdump -v -e '/1 "%02x"' > "$TOKEN_FILE"
+fi
+chmod 600 "$TOKEN_FILE"
+TOKEN="$(cat "$TOKEN_FILE")"
+
+[ -s "$TPL" ] || exit 0
+sed "s/__OP_TOKEN__/$TOKEN/g" "$TPL" > /www/cgi-bin/luci
+chmod 755 /www/cgi-bin/luci
+
+rm -f /www/index.html
+ln -sf luci /www/cgi-bin/op
+
+uci -q delete uhttpd.main.no_dirlists
+uci -q set uhttpd.main.no_dirlists='1'
+uci -q delete uhttpd.main.alias
+uci -q add_list uhttpd.main.alias='/op=/cgi-bin'
+uci commit uhttpd
+
+exit 0

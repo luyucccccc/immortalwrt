@@ -50,43 +50,23 @@ jobs:
           cp r619ac/ui/26_ports.js "$STATUS_INC/26_ports.js"
           rm -f "$STATUS_INC/29_ports.js" "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
 
-          # Restore legacy compact port status view (disable Argon 3.1.x TX/RX card rewrite)
-          ARGON_RES="feeds/luci/themes/luci-theme-argon/htdocs/luci-static/resources"
-          ARGON_CSS="feeds/luci/themes/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css"
-          printf '%s\n' "'use strict';'require baseclass';return baseclass.extend({});" > "$ARGON_RES/argon-overview.js"
-          python3 - <<'PY'
-          p = "feeds/luci/themes/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css"
-          s = open(p, encoding="utf-8").read()
-          start = s.index('[data-page="admin-status"] #view div:is(:has(> .ifacebox')
-          end_marker = '[data-page="admin-status-overview"] .argon-port-traffic dd {'
-          end = s.index(end_marker) + len(end_marker)
-          end = s.index('\n}\n', end) + 3
-          open(p, "w", encoding="utf-8").write(s[:start] + s[end:])
-          print("argon port css removed:", end - start, "bytes")
-          PY
+          # Replace Argon 3.1.x with full legacy Kwrt Argon 2.4.3 WebUI
+          ARGON_FEED="feeds/luci/themes/luci-theme-argon"
+          rm -rf "$ARGON_FEED/htdocs/luci-static/argon"
+          cp -a r619ac/argon243/argon "$ARGON_FEED/htdocs/luci-static/argon"
+          rm -rf "$ARGON_FEED/ucode/template/themes/argon"
+          cp -a r619ac/argon243/templates "$ARGON_FEED/ucode/template/themes/argon"
+          find feeds -name 'menu-argon.js' -exec cp -a r619ac/argon243/menu-argon.js {} \;
 
-          # Match legacy Kwrt login form placement (Argon 2.4.3 layout)
-          cat >> "$ARGON_CSS" <<'CSSEOF'
-
-          /* Align login form placement with legacy Kwrt (Argon 2.4.3) layout */
-          .login-page .login-form .form-login {
-          	margin-block-start: clamp(2rem, 17.3vh, 11rem);
-          	margin-block-end: auto;
-          }
-          .login-page .login-form .form-login .cbi-button-apply {
-          	letter-spacing: 0.8rem;
-          }
-          CSSEOF
-
-          # Do not prefill the login username
-          python3 - <<'PY'
-          p = "feeds/luci/themes/luci-theme-argon/ucode/template/themes/argon/login_form.ut"
-          s = open(p, encoding="utf-8").read()
-          old = ' value="{{ entityencode(duser, true) }}"'
-          assert old in s, "login_form default username pattern not found"
-          open(p, "w", encoding="utf-8").write(s.replace(old, ""))
-          print("login_form default username removed")
-          PY
+          # Strip Argon 3.1.x-only scripts/views/config menu (sysauth.ut already has no default username)
+          ARGON_OVERVIEW=$(find feeds/luci -name 'argon-overview.js' | head -n1)
+          if [ -n "$ARGON_OVERVIEW" ]; then
+            printf '%s\n' "'use strict';'require baseclass';return baseclass.extend({});" > "$ARGON_OVERVIEW"
+          fi
+          find feeds/luci \( -name 'luci-app-argon-config.json' -o -name 'argon-config.js' \
+            -o -name 'argon-appearance.js' -o -name 'argon-compat.js' \
+            -o -name 'argon-graphs.js' -o -name 'argon-sshkeys.js' \) -delete
+          rm -rf "$ARGON_FEED/htdocs/luci-static/resources/argon"
 
           python3 - <<'PY'
           import json

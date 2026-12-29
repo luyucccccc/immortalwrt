@@ -49,6 +49,22 @@ jobs:
           STATUS_INC="feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include"
           cp r619ac/ui/29_ports.js "$STATUS_INC/29_ports.js"
           rm -f "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
+
+          # Restore legacy compact port status view (disable Argon 3.1.x TX/RX card rewrite)
+          ARGON_RES="feeds/luci/themes/luci-theme-argon/htdocs/luci-static/resources"
+          ARGON_CSS="feeds/luci/themes/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css"
+          printf '%s\n' "'use strict';'require baseclass';return baseclass.extend({});" > "$ARGON_RES/argon-overview.js"
+          python3 - <<'PY'
+          p = "feeds/luci/themes/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css"
+          s = open(p, encoding="utf-8").read()
+          start = s.index('[data-page="admin-status"] #view div:is(:has(> .ifacebox')
+          end_marker = '[data-page="admin-status-overview"] .argon-port-traffic dd {'
+          end = s.index(end_marker) + len(end_marker)
+          end = s.index('\n}\n', end) + 3
+          open(p, "w", encoding="utf-8").write(s[:start] + s[end:])
+          print("argon port css removed:", end - start, "bytes")
+          PY
+
           python3 - <<'PY'
           import json
           edits = [

@@ -31,4 +31,6 @@ uci -q delete uhttpd.main.alias
 uci -q add_list uhttpd.main.alias='/op=/cgi-bin'
 uci commit uhttpd
 
+grep -q '^/etc/op-entry/$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/op-entry/' >> /etc/sysupgrade.conf
+
 exit 0

@@ -29,7 +29,16 @@ uci -q delete uhttpd.main.no_dirlists
 uci -q set uhttpd.main.no_dirlists='1'
 uci -q delete uhttpd.main.alias
 uci -q add_list uhttpd.main.alias='/op=/cgi-bin'
+# Remove HTTP ubus endpoint (unauthenticated RPC / password brute-force surface).
+# LuCI talks to ubus over the local unix socket, so functionality is unaffected.
+uci -q delete uhttpd.main.ubus_prefix
 uci commit uhttpd
+
+# Disable ttyd web terminal on LAN: it bypasses the /op gate and exposes /bin/login
+ttyd_sec="$(uci show ttyd 2>/dev/null | head -1 | sed 's/=.*//')"
+[ -n "$ttyd_sec" ] && uci -q set "$ttyd_sec.enable=0"
+uci commit ttyd 2>/dev/null || true
+/etc/init.d/ttyd stop >/dev/null 2>&1 || true
 
 grep -q '^/etc/op-entry/$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/op-entry/' >> /etc/sysupgrade.conf
 

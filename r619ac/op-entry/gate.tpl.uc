@@ -41,7 +41,7 @@ if (substr(uri, 0, 13) == '/cgi-bin/luci') {
 	// Never expose the default LuCI path; only the /op entry chain is allowed.
 	stdout.write('Status: 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n403 Forbidden\r\n');
 }
-else if (substr(uri, 0, 3) == '/op') {
+else if (substr(uri, 0, 3) == '/op' || substr(uri, 0, 11) == '/cgi-bin/op') {
 	stdout.write('Set-Cookie: op_entry=' + OP_TOKEN + '; Path=/; HttpOnly; SameSite=Lax\r\n');
 	main();
 }

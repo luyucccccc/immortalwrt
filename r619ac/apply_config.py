@@ -30,7 +30,7 @@ CORE_REQUIRED = [
     "CONFIG_PACKAGE_zram-swap",
     "CONFIG_PACKAGE_fakehttp",
     "CONFIG_PACKAGE_luci-app-fakehttp",
-    "CONFIG_PACKAGE_nftables",
+    "CONFIG_PACKAGE_nftables-json",
     "CONFIG_PACKAGE_kmod-nfnetlink-queue",
     "CONFIG_PACKAGE_kmod-nft-queue",
 ]

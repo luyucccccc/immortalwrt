@@ -35,7 +35,6 @@ CORE_DISABLED = [
     "CONFIG_PACKAGE_ddns-scripts",
     "CONFIG_PACKAGE_kmod-ath10k",
     "CONFIG_PACKAGE_ipq-wifi-p2w_r619ac",
-    "CONFIG_PACKAGE_wpad-basic-mbedtls",
     "CONFIG_PACKAGE_wpad-openssl",
     "CONFIG_PACKAGE_luci-app-samba4",
     "CONFIG_PACKAGE_samba4-server",

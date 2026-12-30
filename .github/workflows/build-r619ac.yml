@@ -35,7 +35,6 @@ jobs:
 
       - name: Update feeds
         run: |
-          grep -q '^src-git fakehttp ' feeds.conf.default || echo "src-git fakehttp https://github.com/killadm/luci-app-fakehttp.git" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -206,7 +205,7 @@ jobs:
           grep -E '^CONFIG_TARGET' .config | head -60 || true
           python3 r619ac/apply_config.py verify
           echo "----- key symbols -----"
-          grep -E '^CONFIG_(TARGET_ipq40xx_generic_DEVICE|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc|diskman|fakehttp)|PACKAGE_fakehttp|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|nft-queue|nfnetlink-queue|ath10k-ct|hwmon-core)|PACKAGE_(samba4-server|vsftpd|wpad-openssl|hostapd-common|luci-app-ddns|zram-swap))' .config
+          grep -E '^CONFIG_(TARGET_ipq40xx_generic_DEVICE|PACKAGE_luci-theme-argon|PACKAGE_luci-app-(upnp|wechatpush|turboacc|diskman)|PACKAGE_luci-proto-ipv6|PACKAGE_kmod-(nft-offload|ath10k-ct|hwmon-core)|PACKAGE_(samba4-server|vsftpd|wpad-openssl|hostapd-common|luci-app-ddns|zram-swap))' .config
 
       - name: Cache downloads
         uses: actions/cache@v4

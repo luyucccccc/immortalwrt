@@ -152,6 +152,17 @@ jobs:
 
           rm -f /etc/config/ddns
 
+          # TurboACC defaults for ipq40xx: software flow offload + FullCone NAT,
+          # BBR off (ipqess-edma has no nftables HW offload; BBR only affects router TCP)
+          if [ -f /etc/config/turboacc ]; then
+            uci -q get turboacc.config >/dev/null || uci set turboacc.config='turboacc'
+            uci set turboacc.config.sw_flow='1'
+            uci set turboacc.config.hw_flow='0'
+            uci set turboacc.config.fullcone_nat='1'
+            uci set turboacc.config.bbr_cca='0'
+            uci commit turboacc
+          fi
+
           # zram compressed swap: 1/3 of physical RAM, zstd (no NAND wear)
           memtotal=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
           uci -q set system.@system[0].zram_size_mb="$(expr "$memtotal" / 1024 / 3)"
@@ -180,6 +191,7 @@ jobs:
           ls -l files/sbin/tempinfo files/etc/init.d/ath10k-thermal files/usr/bin/ath10k-thermal-run "$WP_STATUS" "$WP_MAIN"
           grep -c 'L.url(' "$WP_STATUS"
           grep -c 'ipq40xx/ath10k: read hwmon' "$WP_MAIN"
+          grep -E 'turboacc\.config\.(sw_flow|hw_flow|fullcone_nat|bbr_cca)' files/etc/uci-defaults/99-r619ac-defaults
 
       - name: Generate and verify .config
         run: |

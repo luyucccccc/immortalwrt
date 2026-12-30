@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+START=98
+USE_PROCD=1
+PROG=/usr/bin/ath10k-thermal-run
+
+start_service() {
+	[ -x /usr/sbin/hostapd ] || return 1
+	[ -d /sys/class/ieee80211/phy0 ] || return 1
+	procd_open_instance
+	procd_set_param command "$PROG"
+	procd_set_param respawn 3600 10 3
+	procd_set_param stdout 0
+	procd_set_param stderr 0
+	procd_close_instance
+}
+
+stop_service() {
+	ip link set th_ap0 down >/dev/null 2>&1
+	iw dev th_ap0 del >/dev/null 2>&1
+}

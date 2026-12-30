@@ -53,6 +53,29 @@ jobs:
           cp r619ac/ui/10_system.js "$STATUS_INC/10_system.js"
           rm -f "$STATUS_INC/29_ports.js" "$STATUS_INC/60_wifi.js" "$STATUS_INC/70_ddns.js"
 
+          # wechatpush status view: replace hardcoded /cgi-bin/luci redirect with L.url()
+          WP_STATUS=$(find feeds -path '*/wechatpush/status.js' | head -n1)
+          [ -n "$WP_STATUS" ] && cp r619ac/ui/status.js "$WP_STATUS"
+
+          # wechatpush soc_temp(): read ath10k hwmon millidegrees for ipq40xx
+          WP_MAIN=$(find feeds -path '*/usr/share/wechatpush/wechatpush' | head -n1)
+          if [ -n "$WP_MAIN" ]; then
+            python3 - "$WP_MAIN" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding='utf-8').read()
+          anchor = '\t[ -z "$temperature" ] && local temperature=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -nr | head -n1 | cut -c-2)'
+          patch = '\n'.join([
+              '\t# ipq40xx/ath10k: read hwmon millidegrees, take max valid value',
+              '\t[ -z "$temperature" ] && local temperature=$(for f in /sys/class/ieee80211/phy*/device/hwmon/hwmon*/temp1_input; do v=$(cat "$f" 2>/dev/null); case "$v" in ""|*[!0-9-]*) continue;; esac; [ "$v" -gt 1000 ] 2>/dev/null && awk "BEGIN{printf \\"%.1f\\", $v/1000}"; done | sort -nr | head -n1)'
+          ])
+          if 'ipq40xx/ath10k: read hwmon' not in s:
+              assert anchor in s, 'wechatpush soc_temp anchor not found'
+              s = s.replace(anchor, anchor + '\n' + patch, 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          PY
+          fi
+
           # Replace Argon 3.1.x with full legacy Kwrt Argon 2.4.3 WebUI
           ARGON_FEED="feeds/luci/themes/luci-theme-argon"
           rm -rf "$ARGON_FEED/htdocs/luci-static/argon"
@@ -88,6 +111,13 @@ jobs:
                   json.dump(data, f, ensure_ascii=False, indent="\t")
                   f.write("\n")
           PY
+          # Bake temperature scripts into rootfs (SoC label + hidden AP thermal helper)
+          mkdir -p files/sbin files/etc/init.d files/usr/bin
+          cp r619ac/tempinfo files/sbin/tempinfo
+          cp r619ac/ath10k-thermal.init files/etc/init.d/ath10k-thermal
+          cp r619ac/ath10k-thermal-run files/usr/bin/ath10k-thermal-run
+          chmod +x files/sbin/tempinfo files/etc/init.d/ath10k-thermal files/usr/bin/ath10k-thermal-run
+
           mkdir -p files/etc/uci-defaults
           cp r619ac/sysupgrade.conf files/etc/sysupgrade.conf
           cat > files/etc/uci-defaults/99-r619ac-defaults <<'EOF'
@@ -130,6 +160,9 @@ jobs:
           uci -q set system.@system[0].zram_comp_algo='zstd'
           uci commit system
           /sbin/wifi up >/dev/null 2>&1 || true
+          # Activate hidden AP th_ap0 so ath10k hwmon reports SoC temperature
+          /etc/init.d/ath10k-thermal enable
+          /etc/init.d/ath10k-thermal start
           exit 0
           EOF
           chmod +x files/etc/uci-defaults/99-r619ac-defaults
@@ -146,6 +179,9 @@ jobs:
           grep -o 'admin/network/wireless' feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json || echo "wireless menu removed"
           grep -c 'duser' feeds/luci/themes/luci-theme-argon/ucode/template/themes/argon/login_form.ut || echo "default username removed"
           ls -l files/etc/uci-defaults/98-r619ac-op-entry files/etc/op-entry/gate.tpl.uc
+          ls -l files/sbin/tempinfo files/etc/init.d/ath10k-thermal files/usr/bin/ath10k-thermal-run "$WP_STATUS" "$WP_MAIN"
+          grep -c 'L.url(' "$WP_STATUS"
+          grep -c 'ipq40xx/ath10k: read hwmon' "$WP_MAIN"
 
       - name: Generate and verify .config
         run: |

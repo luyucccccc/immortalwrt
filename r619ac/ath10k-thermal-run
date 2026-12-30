@@ -1,0 +1,26 @@
+#!/bin/sh
+# Bring up a hidden, client-denied AP solely to activate ath10k thermal reporting.
+PHY=phy0
+IFACE=th_ap0
+CONF=/tmp/ath10k-thermal-hostapd.conf
+ACCEPT=/tmp/ath10k-thermal-accept
+
+ip link show "$IFACE" >/dev/null 2>&1 || {
+	iw phy "$PHY" interface add "$IFACE" type __ap || exit 1
+}
+ip link set "$IFACE" up || exit 1
+
+: > "$ACCEPT"
+cat > "$CONF" <<HAPD
+interface=$IFACE
+driver=nl80211
+ssid=r619ac-thermal-only
+channel=1
+hw_mode=g
+ieee80211n=1
+ignore_broadcast_ssid=1
+macaddr_acl=1
+accept_mac_file=$ACCEPT
+HAPD
+
+exec /usr/sbin/hostapd "$CONF"

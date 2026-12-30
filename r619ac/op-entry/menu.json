@@ -1,0 +1,14 @@
+{
+	"admin/system/op-entry": {
+		"title": "安全入口",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "system/op-entry"
+		},
+		"depends": {
+			"acl": [ "luci-app-r619ac-op-entry", "luci-mod-system-config" ],
+			"fs": { "/etc/init.d/op-entry": "executable" }
+		}
+	}
+}

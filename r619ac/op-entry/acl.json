@@ -1,0 +1,11 @@
+{
+	"luci-app-r619ac-op-entry": {
+		"description": "Grant access to optional security entry configuration",
+		"read": {
+			"uci": [ "op-entry" ]
+		},
+		"write": {
+			"uci": [ "op-entry" ]
+		}
+	}
+}

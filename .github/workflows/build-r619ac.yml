@@ -176,18 +176,31 @@ jobs:
           EOF
           chmod +x files/etc/uci-defaults/99-r619ac-defaults
 
-          # /op security entry gate (uhttpd + ucode CGI wrapper)
-          mkdir -p files/etc/op-entry
+          # Optional, customizable security entry gate (WebUI: System -> 安全入口)
+          mkdir -p files/etc/op-entry files/etc/config files/etc/init.d \
+                   files/usr/share/r619ac-op-entry files/usr/share/luci/menu.d \
+                   files/usr/share/rpcd/acl.d files/usr/share/ucitrack \
+                   files/www/luci-static/resources/view/system
+          cp r619ac/op-entry/config files/etc/config/op-entry
           cp r619ac/op-entry/98-r619ac-op-entry files/etc/uci-defaults/98-r619ac-op-entry
-          cp r619ac/op-entry/gate.tpl.uc files/etc/op-entry/gate.tpl.uc
-          chmod +x files/etc/uci-defaults/98-r619ac-op-entry
+          cp r619ac/op-entry/op-entry.init files/etc/init.d/op-entry
+          cp r619ac/op-entry/gate.tpl.uc files/usr/share/r619ac-op-entry/gate.tpl.uc
+          cp r619ac/op-entry/menu.json files/usr/share/luci/menu.d/luci-app-r619ac-op-entry.json
+          cp r619ac/op-entry/acl.json files/usr/share/rpcd/acl.d/luci-app-r619ac-op-entry.json
+          cp r619ac/op-entry/ucitrack.json files/usr/share/ucitrack/luci-app-r619ac-op-entry.json
+          cp r619ac/ui/op-entry.js files/www/luci-static/resources/view/system/op-entry.js
+          chmod +x files/etc/uci-defaults/98-r619ac-op-entry files/etc/init.d/op-entry
 
           echo "--- UI sync check ---"
           ls -l "$STATUS_INC"/26_ports.js "$STATUS_INC"/20_memory.js "$STATUS_INC"/19_cpu.js "$STATUS_INC"/10_system.js
           ls "$STATUS_INC"/29_ports.js "$STATUS_INC"/60_wifi.js "$STATUS_INC"/70_ddns.js 2>&1 || true
           grep -o 'admin/network/wireless' feeds/luci/modules/luci-mod-network/root/usr/share/luci/menu.d/luci-mod-network.json || echo "wireless menu removed"
           grep -c 'duser' feeds/luci/themes/luci-theme-argon/ucode/template/themes/argon/login_form.ut || echo "default username removed"
-          ls -l files/etc/uci-defaults/98-r619ac-op-entry files/etc/op-entry/gate.tpl.uc
+          ls -l files/etc/uci-defaults/98-r619ac-op-entry files/etc/init.d/op-entry \
+                files/etc/config/op-entry files/usr/share/r619ac-op-entry/gate.tpl.uc \
+                files/usr/share/luci/menu.d/luci-app-r619ac-op-entry.json \
+                files/usr/share/rpcd/acl.d/luci-app-r619ac-op-entry.json \
+                files/www/luci-static/resources/view/system/op-entry.js
           ls -l files/sbin/tempinfo files/etc/init.d/ath10k-thermal files/usr/bin/ath10k-thermal-run "$WP_STATUS" "$WP_MAIN"
           grep -c 'L.url(' "$WP_STATUS"
           grep -c 'ipq40xx/ath10k: read hwmon' "$WP_MAIN"

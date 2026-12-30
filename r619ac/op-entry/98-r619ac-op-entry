@@ -1,45 +1,35 @@
 #!/bin/sh
-# /op security entry gate:
-# - /www/cgi-bin/luci is wrapped with a token gate (see gate.tpl.uc)
-# - only requests to /op (alias -> /cgi-bin/op -> luci) or carrying the
-#   op_entry cookie issued by /op are allowed; all other web paths get 403
-# - random token is generated once and persisted in /etc/op-entry/token
+# Migrate the mandatory /op gate to the optional, customizable security entry.
+# Runs once on first boot and after sysupgrade.
 
 OPDIR=/etc/op-entry
-TPL="$OPDIR/gate.tpl.uc"
-TOKEN_FILE="$OPDIR/token"
-
 mkdir -p "$OPDIR"
 chmod 700 "$OPDIR"
 
-if [ ! -s "$TOKEN_FILE" ]; then
-	dd if=/dev/urandom bs=24 count=1 2>/dev/null | hexdump -v -e '/1 "%02x"' > "$TOKEN_FILE"
+# A pre-existing token indicates an earlier build with the mandatory /op gate
+legacy=0
+[ -s "$OPDIR/token" ] && legacy=1
+
+if [ ! -s "$OPDIR/token" ]; then
+	dd if=/dev/urandom bs=24 count=1 2>/dev/null | hexdump -v -e '/1 "%02x"' > "$OPDIR/token"
 fi
-chmod 600 "$TOKEN_FILE"
-TOKEN="$(cat "$TOKEN_FILE")"
+chmod 600 "$OPDIR/token"
 
-[ -s "$TPL" ] || exit 0
-sed "s/__OP_TOKEN__/$TOKEN/g" "$TPL" > /www/cgi-bin/luci
-chmod 755 /www/cgi-bin/luci
+if [ ! -f /etc/config/op-entry ]; then
+	cat > /etc/config/op-entry <<'EOF'
 
-rm -f /www/index.html
-ln -sf luci /www/cgi-bin/op
+config op-entry 'main'
+	option enabled '0'
+	option entry '/op'
+EOF
+	# Preserve the security gate when upgrading from a build that had it enabled
+	if [ "$legacy" = "1" ]; then
+		uci -q set op-entry.main.enabled='1'
+		uci -q set op-entry.main.entry='/op'
+		uci commit op-entry
+	fi
+fi
 
-uci -q delete uhttpd.main.no_dirlists
-uci -q set uhttpd.main.no_dirlists='1'
-uci -q delete uhttpd.main.alias
-uci -q add_list uhttpd.main.alias='/op=/cgi-bin'
-# Remove HTTP ubus endpoint (unauthenticated RPC / password brute-force surface).
-# LuCI talks to ubus over the local unix socket, so functionality is unaffected.
-uci -q delete uhttpd.main.ubus_prefix
-uci commit uhttpd
-
-# Disable ttyd web terminal on LAN: it bypasses the /op gate and exposes /bin/login
-ttyd_sec="$(uci show ttyd 2>/dev/null | head -1 | sed 's/=.*//')"
-[ -n "$ttyd_sec" ] && uci -q set "$ttyd_sec.enable=0"
-uci commit ttyd 2>/dev/null || true
-/etc/init.d/ttyd stop >/dev/null 2>&1 || true
-
-grep -q '^/etc/op-entry/$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/op-entry/' >> /etc/sysupgrade.conf
-
+/etc/init.d/op-entry enable
+/etc/init.d/op-entry restart
 exit 0

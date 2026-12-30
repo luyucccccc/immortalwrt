@@ -1,0 +1,116 @@
+#!/bin/sh /etc/rc.common
+# Optional, customizable LuCI security entry gate.
+# Config: /etc/config/op-entry (enabled, entry)
+# When enabled: /www/cgi-bin/luci is wrapped with a token gate; only the
+# configured entry path (/<entry> or /cgi-bin/<entry>) or a valid op_entry
+# cookie can reach LuCI. All other web paths return 403.
+# When disabled: pristine /rom/www/cgi-bin/luci is restored and the alias is
+# removed; /www/index.html stays removed so the root path remains 403.
+
+START=99
+
+OPDIR=/etc/op-entry
+TOKEN_FILE="$OPDIR/token"
+TPL=/usr/share/r619ac-op-entry/gate.tpl.uc
+[ -s "$TPL" ] || TPL="$OPDIR/gate.tpl.uc"
+ORIG_CGI=/rom/www/cgi-bin/luci
+CGI=/www/cgi-bin/luci
+TMP_CGI=/tmp/.op-entry-luci.cgi
+
+read_cfg() {
+	enabled="$(uci -q get op-entry.main.enabled)"
+	[ -n "$enabled" ] || enabled=0
+	entry="$(uci -q get op-entry.main.entry)"
+	[ -n "$entry" ] || entry='/op'
+	entry="$(echo "$entry" | sed 's#^/*##; s#/*$##')"
+	case "$entry" in
+		''|*[!A-Za-z0-9_-]*) entry='op' ;;
+	esac
+	[ "${#entry}" -le 32 ] || entry='op'
+}
+
+apply() {
+	read_cfg
+
+	mkdir -p "$OPDIR"
+	chmod 700 "$OPDIR"
+	if [ ! -s "$TOKEN_FILE" ]; then
+		dd if=/dev/urandom bs=24 count=1 2>/dev/null | hexdump -v -e '/1 "%02x"' > "$TOKEN_FILE"
+	fi
+	chmod 600 "$TOKEN_FILE"
+	token="$(cat "$TOKEN_FILE")"
+
+	need_restart=0
+
+	# Remove symlinks previously created by this gate
+	for link in /www/cgi-bin/*; do
+		[ -L "$link" ] && [ "$(readlink "$link")" = "luci" ] && rm -f "$link"
+	done
+
+	# Remove aliases previously created by this gate
+	for alias in $(uci -q get uhttpd.main.alias 2>/dev/null); do
+		case "$alias" in
+			*=/cgi-bin)
+				uci -q del_list "uhttpd.main.alias=$alias"
+				need_restart=1
+				;;
+		esac
+	done
+
+	if [ "$enabled" = "1" ]; then
+		sed -e "s/__OP_TOKEN__/$token/g" -e "s/__OP_ENTRY__/$entry/g" "$TPL" > "$TMP_CGI"
+		chmod 755 "$TMP_CGI"
+		if ! cmp -s "$TMP_CGI" "$CGI"; then
+			cp -f "$TMP_CGI" "$CGI"
+			chmod 755 "$CGI"
+			need_restart=1
+		fi
+		rm -f "$TMP_CGI"
+
+		ln -sf luci "/www/cgi-bin/$entry"
+		uci -q add_list "uhttpd.main.alias=/$entry=/cgi-bin"
+		need_restart=1
+
+		# Remove unauthenticated HTTP ubus RPC endpoint
+		if [ "$(uci -q get uhttpd.main.ubus_prefix)" != "" ]; then
+			uci -q delete uhttpd.main.ubus_prefix
+			need_restart=1
+		fi
+
+		# ttyd web terminal bypasses the gate; keep it disabled
+		ttyd_sec="$(uci show ttyd 2>/dev/null | head -1 | sed 's/=.*//')"
+		if [ -n "$ttyd_sec" ] && [ "$(uci -q get "$ttyd_sec.enable")" != "0" ]; then
+			uci -q set "$ttyd_sec.enable=0"
+			uci commit ttyd
+			/etc/init.d/ttyd stop >/dev/null 2>&1 || true
+		fi
+	else
+		if [ -f "$ORIG_CGI" ]; then
+			if ! cmp -s "$ORIG_CGI" "$CGI"; then
+				cp -f "$ORIG_CGI" "$CGI"
+				chmod 755 "$CGI"
+				need_restart=1
+			fi
+		fi
+		# Restore default ubus prefix when gate is off
+		if [ "$(uci -q get uhttpd.main.ubus_prefix)" != "/ubus" ]; then
+			uci -q set uhttpd.main.ubus_prefix='/ubus'
+			need_restart=1
+		fi
+	fi
+
+	# Keep root path 403 regardless of gate state
+	rm -f /www/index.html
+
+	uci commit uhttpd
+	if [ "$need_restart" = "1" ]; then
+		/etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+	fi
+
+	grep -q '^/etc/op-entry/$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/op-entry/' >> /etc/sysupgrade.conf
+	return 0
+}
+
+start() { apply; }
+restart() { apply; }
+stop() { :; }

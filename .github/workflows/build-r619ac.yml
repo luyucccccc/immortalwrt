@@ -128,10 +128,8 @@ jobs:
             uci commit luci
           fi
 
-          # Ensure board.json exists so LuCI port status works on first boot
-          if [ ! -s /etc/board.json ]; then
-            /bin/board_detect /etc/board.json 2>/dev/null || true
-          fi
+          # Regenerate board.json so LuCI Port status always has lan/wan port mapping
+          /bin/board_detect /etc/board.json 2>/dev/null || true
 
           # Radio-only wireless config: load ath10k firmware so hwmon exposes SoC
           # temperature, without creating any wifi-iface / SSID / hostapd instance.

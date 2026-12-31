@@ -7,25 +7,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Download speed matrix over IPv4 via domain SNI
+      - name: Port exemption matrix
         run: |
           set -u
           echo "runner egress check:"
           curl -s --max-time 10 https://api.ipify.org && echo
-          domains="cloudflare cloudfront jsdelivr akamai fastly aliyuncs myqcloud myhuaweicloud bcebos bdstatic 360buyimg pdd qhimg xunlei bilibili hdslb douyin pstatp githubusercontent npmjs"
-          printf "%-18s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
-          for d in $domains; do
-            url="https://${d}.240309.xyz:16666/rr.img"
-            out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 10 \
-                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
+          targets="http://p80.240309.xyz:80 https://p2053.240309.xyz:2053 https://p2083.240309.xyz:2083 https://p2087.240309.xyz:2087 https://p2096.240309.xyz:2096 https://p8880.240309.xyz:8880 https://p8000.240309.xyz:8000 https://p8443.240309.xyz:8443 https://p9000.240309.xyz:9000 https://p5000.240309.xyz:5000"
+          printf "%-32s %10s %8s %12s %s\n" "target" "Mbps" "code" "remote_ip" "note"
+          for t in $targets; do
+            url="${t}/rr.img"
+            out=$(curl -k -o /dev/null -sS --connect-timeout 4 --max-time 10 \
+                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" -r 0-99999999 "$url" 2>&1 || true)
             sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
             code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
             rip=$(echo "$out" | awk -F'|' 'NF==4{print $3}')
             sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
-            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$'; then
+            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$' && [ "$code" != "000" ]; then
               mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
-              printf "%-18s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+              printf "%-32s %10s %8s %12s %s\n" "$t" "$mbps" "$code" "$rip" "bytes=$sz"
             else
-              printf "%-18s %10s %8s %12s %s\n" "$d" "-" "-" "-" "err: $out"
+              printf "%-32s %10s %8s %12s %s\n" "$t" "-" "-" "-" "unreachable/err: $out"
             fi
           done

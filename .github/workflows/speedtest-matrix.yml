@@ -7,16 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download speed matrix over IPv4 via domain SNI
+      - name: Download speed matrix over IPv4
         run: |
           set -u
           echo "runner egress check:"
           curl -s --max-time 10 https://api.ipify.org && echo
-          domains="down download update vod iptv live hls p2p tv video stream img static js api m wap app cloud pan"
-          printf "%-14s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
-          for d in $domains; do
-            url="https://${d}.240309.xyz:16666/rr.img"
-            out=$(curl -k -o /dev/null -sS --max-time 8 \
+          targets="nas.240309.xyz:443 speedtest2.240309.xyz:8080 speedtest.240309.xyz:16666"
+          printf "%-28s %10s %8s %12s %s\n" "target" "Mbps" "code" "remote_ip" "note"
+          for t in $targets; do
+            url="https://${t}/rr.img"
+            out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 12 \
                   -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
             sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
             code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
@@ -24,8 +24,8 @@ jobs:
             sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
             if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$'; then
               mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
-              printf "%-14s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+              printf "%-28s %10s %8s %12s %s\n" "$t" "$mbps" "$code" "$rip" "bytes=$sz"
             else
-              printf "%-14s %10s %8s %12s %s\n" "$d" "-" "-" "-" "err: $out"
+              printf "%-28s %10s %8s %12s %s\n" "$t" "-" "-" "-" "err: $out"
             fi
           done

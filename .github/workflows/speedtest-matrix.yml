@@ -5,13 +5,13 @@ on:
 jobs:
   matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - name: Keyword round 5
+      - name: Keyword round 6 - iqiyi family
         run: |
           set -u
-          domains="librespeed nperf speedcheck speedtestcustom meter bandwidthplace testmy chinamobile chinatelecom 10086 10000 189 netgear tplink asus xiaomi huawei netflix youtube iqiyi youku epicgames origin blizzard battlenet riotgames windowsupdate ubuntu docker pypi anaconda aliyundrive quark weiyun 115 lanzou onedrive dropbox wps kingsoft weixin"
-          printf "%-18s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
+          domains="iqiyix qiyi qy iq iqiyipic paopao mgtv pptv sohu douyu huya kuaishou gifshow migu cctv cntv letv baofeng yy zhanqi acfun tudou ku6"
+          printf "%-14s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"
             out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
@@ -22,8 +22,8 @@ jobs:
             sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
             if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$' && [ "$code" != "404" ]; then
               mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
-              printf "%-18s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+              printf "%-14s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
             else
-              printf "%-18s %10s %8s %12s %s\n" "$d" "-" "$code" "-" "no-rule/err: $out"
+              printf "%-14s %10s %8s %12s %s\n" "$d" "-" "$code" "-" "no-rule/err: $out"
             fi
           done

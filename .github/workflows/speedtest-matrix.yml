@@ -12,11 +12,11 @@ jobs:
           set -u
           echo "runner egress check:"
           curl -s --max-time 10 https://api.ipify.org && echo
-          domains="speedtest openspeedtest spdtest speedt speedcheck speedof nperf netspeed 17ce boce itdog wetest cesu"
+          domains="down download update vod iptv live hls p2p tv video stream img static js api m wap app cloud pan"
           printf "%-14s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"
-            out=$(curl -k -o /dev/null -sS --max-time 20 \
+            out=$(curl -k -o /dev/null -sS --max-time 8 \
                   -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
             sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
             code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')

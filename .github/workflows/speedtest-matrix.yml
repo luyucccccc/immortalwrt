@@ -7,34 +7,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: noSNI and http probes
+      - name: Verify whitelist aliases from internet
         run: |
           set +e
-          echo "== https slow SNI baseline (16666) =="
-          curl -k -o /dev/null -sS --max-time 8 -w "speed=%{speed_download} size=%{size_download}\n" "https://slow.240309.xyz:16666/rr.img"
-          echo "== plaintext http 8881 =="
-          curl -o /dev/null -sS --max-time 8 -w "code=%{http_code} speed=%{speed_download} size=%{size_download}\n" "http://slow.240309.xyz:8881/rr.img"
-          echo "== no-SNI TLS 16666 =="
-          cat > /tmp/nosni2.py <<'PY'
-          import socket, ssl, time
-          ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-          ctx.check_hostname = False
-          ctx.verify_mode = ssl.CERT_NONE
-          raw = socket.create_connection(("27.13.114.42", 16666), timeout=5)
-          ss = ctx.wrap_socket(raw, server_hostname=None)
-          ss.sendall(b"GET /rr.img HTTP/1.1\r\nHost: slow.240309.xyz\r\n\r\n")
-          ss.settimeout(2)
-          t0 = time.time()
-          n = 0
-          while time.time() - t0 < 8:
-              try:
-                  d = ss.recv(262144)
-                  if not d:
-                      break
-                  n += len(d)
-              except socket.timeout:
-                  pass
-          dt = time.time() - t0
-          print("no-SNI Mbps=%.1f bytes=%d wall=%.2fs" % (n/dt/125000, n, dt))
-          PY
-          python3 /tmp/nosni2.py
+          echo "== alias status (no -k: full TLS verify) =="
+          for h in lucky op pve dsm nas emby jellyfin mp qb; do
+            out=$(curl -sS -o /dev/null --connect-timeout 6 --max-time 12 \
+              -w "%{http_code}|%{ssl_verify_result}|%{time_total}|%{size_download}" \
+              "https://${h}.speedtest.240309.xyz:16666/" 2>&1)
+            echo "${h}.speedtest.240309.xyz -> $out"
+          done
+          echo "== whitelist speed proof (speedtest.240309.xyz:16666/rr.img) =="
+          curl -ksS -o /dev/null --connect-timeout 5 --max-time 8 \
+            -w "speed=%{speed_download} bytes=%{size_download}\n" \
+            "https://speedtest.240309.xyz:16666/rr.img"

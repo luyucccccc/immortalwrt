@@ -9,7 +9,7 @@ jobs:
     steps:
       - name: noSNI and http probes
         run: |
-          set -u
+          set +e
           echo "== https slow SNI baseline (16666) =="
           curl -k -o /dev/null -sS --max-time 8 -w "speed=%{speed_download} size=%{size_download}\n" "https://slow.240309.xyz:16666/rr.img"
           echo "== plaintext http 8881 =="

@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Keyword round 9
+      - name: Keyword round 10
         run: |
           set -u
-          domains="aws azure oracle ibm samsung oppo vivo honor realme oneplus psn xbox nintendo uplay gog ea ubisoft adobe office office365 icloud itunes appstore huawei? weibo? test control"
+          domains="sina sinaimg ifeng ifengimg zol pconline cnblogs csdn jianshu 36kr hupu tianya baike haokan 56 ximalaya lizhi qingting meituan dianping eleme suning suningcdn vipshop vipstatic dangdang kaola ymatou damai ctrip qunar fliggy alitrip gaode amap didi xiaojukeji hellobike 12306 unionpay 95516 icbc ccb boc cmbchina abchina pingan tesla byd autohome ali213 3dmgame gamersky 17173 duowan 4399 aiqiyi"
           printf "%-16s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"

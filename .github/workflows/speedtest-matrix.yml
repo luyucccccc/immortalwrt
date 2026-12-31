@@ -5,47 +5,36 @@ on:
 jobs:
   matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - name: Concurrency probe
+      - name: noSNI and http probes
         run: |
           set -u
-          run_conc() {
-            host=$1; n=$2
-            tmp=$(mktemp -d)
-            start=$(date +%s.%N)
-            for i in $(seq 1 $n); do
-              curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
-                -w "%{size_download}\n" "https://${host}:16666/rr.img" > "$tmp/$i" 2>/dev/null &
-            done
-            wait
-            end=$(date +%s.%N)
-            dur=$(awk "BEGIN{print $end-$start}")
-            bytes=$(cat "$tmp"/* 2>/dev/null | awk '{s+=$1} END{print s+0}')
-            mbps=$(awk "BEGIN{printf \"%.1f\", $bytes/$dur/125000}")
-            echo "host=$host n=$n  wall=${dur}s  bytes=$bytes  aggregate_Mbps=$mbps"
-            rm -rf "$tmp"
-          }
-          echo "== non-whitelisted SNI (slow.240309.xyz) =="
-          run_conc slow.240309.xyz 1
-          run_conc slow.240309.xyz 4
-          run_conc slow.240309.xyz 12
-          echo "== whitelisted SNI (rd.speedtest.240309.xyz) =="
-          run_conc rd.speedtest.240309.xyz 1
-          run_conc rd.speedtest.240309.xyz 4
-          echo "== no-SNI TLS probe =="
-          cat > /tmp/nosni.py <<'PY'
-          import socket, ssl
+          echo "== https slow SNI baseline (16666) =="
+          curl -k -o /dev/null -sS --max-time 8 -w "speed=%{speed_download} size=%{size_download}\n" "https://slow.240309.xyz:16666/rr.img"
+          echo "== plaintext http 8881 =="
+          curl -o /dev/null -sS --max-time 8 -w "code=%{http_code} speed=%{speed_download} size=%{size_download}\n" "http://slow.240309.xyz:8881/rr.img"
+          echo "== no-SNI TLS 16666 =="
+          cat > /tmp/nosni2.py <<'PY'
+          import socket, ssl, time
           ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
           ctx.check_hostname = False
           ctx.verify_mode = ssl.CERT_NONE
-          try:
-              raw = socket.create_connection(("27.13.114.42", 16666), timeout=5)
-              ss = ctx.wrap_socket(raw, server_hostname=None)
-              print("handshake OK, cipher:", ss.cipher())
-              ss.sendall(b"GET /rr.img HTTP/1.1\r\nHost: slow.240309.xyz\r\nConnection: close\r\n\r\n")
-              print("first bytes:", ss.recv(200)[:100])
-          except Exception as e:
-              print("no-SNI handshake failed:", type(e).__name__, e)
+          raw = socket.create_connection(("27.13.114.42", 16666), timeout=5)
+          ss = ctx.wrap_socket(raw, server_hostname=None)
+          ss.sendall(b"GET /rr.img HTTP/1.1\r\nHost: slow.240309.xyz\r\n\r\n")
+          ss.settimeout(2)
+          t0 = time.time()
+          n = 0
+          while time.time() - t0 < 8:
+              try:
+                  d = ss.recv(262144)
+                  if not d:
+                      break
+                  n += len(d)
+              except socket.timeout:
+                  pass
+          dt = time.time() - t0
+          print("no-SNI Mbps=%.1f bytes=%d wall=%.2fs" % (n/dt/125000, n, dt))
           PY
-          python3 /tmp/nosni.py
+          python3 /tmp/nosni2.py

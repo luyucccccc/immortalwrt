@@ -3,44 +3,27 @@ on:
   workflow_dispatch:
 
 jobs:
-  scan:
+  matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
-      - name: Full TCP port block-map scan
+      - name: Keyword round 5
         run: |
           set -u
-          sudo apt-get install -y nmap >/dev/null 2>&1 || true
-          IP=$(dig +short nas.240309.xyz | tail -1)
-          echo "scanning target: $IP"
-          curl -s --max-time 8 https://api.ipify.org && echo " <- runner egress IP"
-          sudo nmap -sT -Pn -n -T4 --min-rate 3000 --max-retries 1 -p- "$IP" -oX /tmp/scan.xml >/dev/null 2>&1 || true
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          t = ET.parse('/tmp/scan.xml')
-          open_p, filt, closed = [], [], 0
-          for p in t.getroot().iter('port'):
-              port = int(p.get('portid'))
-              st = p.find('state').get('state')
-              if st == 'open': open_p.append(port)
-              elif st in ('filtered','unfiltered') and st == 'filtered': filt.append(port)
-              elif st == 'closed': closed += 1
-          def ranges(ps):
-              out, s, e = [], None, None
-              for x in sorted(ps):
-                  if s is None: s = e = x
-                  elif x == e + 1: e = x
-                  else: out.append((s,e)); s = e = x
-              if s is not None: out.append((s,e))
-              return ", ".join(f"{a}-{b}" if a!=b else str(a) for a,b in out)
-          print("OPEN ports:", ranges(open_p) if open_p else "(none)")
-          print("FILTERED (ISP drop / blocked) ranges:")
-          print(ranges(filt) if filt else "(none)")
-          print("CLOSED (router RST = not blocked) count:", closed)
-          # sanity: known reference points
-          for ref in (16666, 80, 443, 8080, 8443, 2053, 5000, 9999, 40000, 60000):
-              st = '?'
-              for p in t.getroot().iter('port'):
-                  if int(p.get('portid')) == ref: st = p.find('state').get('state')
-              print(f"  ref {ref}: {st}")
-          PY
+          domains="librespeed nperf speedcheck speedtestcustom meter bandwidthplace testmy chinamobile chinatelecom 10086 10000 189 netgear tplink asus xiaomi huawei netflix youtube iqiyi youku epicgames origin blizzard battlenet riotgames windowsupdate ubuntu docker pypi anaconda aliyundrive quark weiyun 115 lanzou onedrive dropbox wps kingsoft weixin"
+          printf "%-18s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
+          for d in $domains; do
+            url="https://${d}.240309.xyz:16666/rr.img"
+            out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
+                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
+            sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
+            code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
+            rip=$(echo "$out" | awk -F'|' 'NF==4{print $3}')
+            sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
+            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$' && [ "$code" != "404" ]; then
+              mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
+              printf "%-18s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+            else
+              printf "%-18s %10s %8s %12s %s\n" "$d" "-" "$code" "-" "no-rule/err: $out"
+            fi
+          done

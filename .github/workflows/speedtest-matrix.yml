@@ -5,25 +5,47 @@ on:
 jobs:
   matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - name: Keyword round 10
+      - name: Concurrency probe
         run: |
           set -u
-          domains="sina sinaimg ifeng ifengimg zol pconline cnblogs csdn jianshu 36kr hupu tianya baike haokan 56 ximalaya lizhi qingting meituan dianping eleme suning suningcdn vipshop vipstatic dangdang kaola ymatou damai ctrip qunar fliggy alitrip gaode amap didi xiaojukeji hellobike 12306 unionpay 95516 icbc ccb boc cmbchina abchina pingan tesla byd autohome ali213 3dmgame gamersky 17173 duowan 4399 aiqiyi"
-          printf "%-16s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
-          for d in $domains; do
-            url="https://${d}.240309.xyz:16666/rr.img"
-            out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
-                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
-            sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
-            code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
-            rip=$(echo "$out" | awk -F'|' 'NF==4{print $3}')
-            sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
-            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$' && [ "$code" != "404" ]; then
-              mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
-              printf "%-16s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
-            else
-              printf "%-16s %10s %8s %12s %s\n" "$d" "-" "$code" "-" "no-rule/err: $out"
-            fi
-          done
+          run_conc() {
+            host=$1; n=$2
+            tmp=$(mktemp -d)
+            start=$(date +%s.%N)
+            for i in $(seq 1 $n); do
+              curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
+                -w "%{size_download}\n" "https://${host}:16666/rr.img" > "$tmp/$i" 2>/dev/null &
+            done
+            wait
+            end=$(date +%s.%N)
+            dur=$(awk "BEGIN{print $end-$start}")
+            bytes=$(cat "$tmp"/* 2>/dev/null | awk '{s+=$1} END{print s+0}')
+            mbps=$(awk "BEGIN{printf \"%.1f\", $bytes/$dur/125000}")
+            echo "host=$host n=$n  wall=${dur}s  bytes=$bytes  aggregate_Mbps=$mbps"
+            rm -rf "$tmp"
+          }
+          echo "== non-whitelisted SNI (slow.240309.xyz) =="
+          run_conc slow.240309.xyz 1
+          run_conc slow.240309.240309.xyz 0 || true
+          run_conc slow.240309.xyz 4
+          run_conc slow.240309.xyz 12
+          echo "== whitelisted SNI (rd.speedtest.240309.xyz) =="
+          run_conc rd.speedtest.240309.xyz 1
+          run_conc rd.speedtest.240309.xyz 4
+          echo "== no-SNI TLS probe =="
+          python3 - <<'PY'
+import socket, ssl
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+ctx.check_hostname = False
+ctx.verify_mode = ssl.CERT_NONE
+try:
+    raw = socket.create_connection(("27.13.114.42", 16666), timeout=5)
+    ss = ctx.wrap_socket(raw, server_hostname=None)
+    print("handshake OK, cipher:", ss.cipher())
+    ss.sendall(b"GET /rr.img HTTP/1.1\r\nHost: slow.240309.xyz\r\nConnection: close\r\n\r\n")
+    print("first bytes:", ss.recv(200)[:100])
+except Exception as e:
+    print("no-SNI handshake failed:", type(e).__name__, e)
+PY

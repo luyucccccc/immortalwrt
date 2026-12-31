@@ -3,25 +3,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  h3:
+  tcp:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Install aioquic
-        run: python3 -m pip install --quiet aioquic || python3 -m pip install --quiet --break-system-packages aioquic
-      - name: Parallel QUIC streams test
+      - name: TCP inbound throughput tests
         run: |
-          python3 - <<'PY'
-          import base64
-          open("h3_speed.py","wb").write(base64.b64decode("aW1wb3J0IGFyZ3BhcnNlDQppbXBvcnQgYXN5bmNpbw0KaW1wb3J0IHNzbA0KaW1wb3J0IHRpbWUNCg0KZnJvbSBhaW9xdWljLmFzeW5jaW8uY2xpZW50IGltcG9ydCBjb25uZWN0DQpmcm9tIGFpb3F1aWMuYXN5bmNpby5wcm90b2NvbCBpbXBvcnQgUXVpY0Nvbm5lY3Rpb25Qcm90b2NvbA0KZnJvbSBhaW9xdWljLmgzLmNvbm5lY3Rpb24gaW1wb3J0IEgzX0FMUE4sIEgzQ29ubmVjdGlvbg0KZnJvbSBhaW9xdWljLmgzLmV2ZW50cyBpbXBvcnQgRGF0YVJlY2VpdmVkLCBIZWFkZXJzUmVjZWl2ZWQNCmZyb20gYWlvcXVpYy5xdWljLmNvbmZpZ3VyYXRpb24gaW1wb3J0IFF1aWNDb25maWd1cmF0aW9uDQpmcm9tIGFpb3F1aWMucXVpYy5ldmVudHMgaW1wb3J0IENvbm5lY3Rpb25UZXJtaW5hdGVkDQoNCg0KY2xhc3MgU3BlZWRDbGllbnQoUXVpY0Nvbm5lY3Rpb25Qcm90b2NvbCk6DQogICAgZGVmIF9faW5pdF9fKHNlbGYsICphcmdzLCAqKmt3YXJncyk6DQogICAgICAgIHN1cGVyKCkuX19pbml0X18oKmFyZ3MsICoqa3dhcmdzKQ0KICAgICAgICBzZWxmLl9odHRwID0gSDNDb25uZWN0aW9uKHNlbGYucXVpY19jb25uZWN0aW9uKQ0KICAgICAgICBzZWxmLnN0YXR1cyA9IE5vbmUNCiAgICAgICAgc2VsZi5uYnl0ZXMgPSAwDQogICAgICAgIHNlbGYuZW5kZWQgPSBGYWxzZQ0KICAgICAgICBzZWxmLmVycm9yID0gTm9uZQ0KDQogICAgZGVmIHN0YXJ0KHNlbGYsIGF1dGhvcml0eSwgcGF0aCk6DQogICAgICAgIHN0cmVhbV9pZCA9IHNlbGYucXVpY19jb25uZWN0aW9uLmdldF9uZXh0X2F2YWlsYWJsZV9zdHJlYW1faWQoKQ0KICAgICAgICBzZWxmLl9odHRwLnNlbmRfaGVhZGVycygNCiAgICAgICAgICAgIHN0cmVhbV9pZD1zdHJlYW1faWQsDQogICAgICAgICAgICBoZWFkZXJzPVsNCiAgICAgICAgICAgICAgICAoYiI6bWV0aG9kIiwgYiJHRVQiKSwNCiAgICAgICAgICAgICAgICAoYiI6c2NoZW1lIiwgYiJodHRwcyIpLA0KICAgICAgICAgICAgICAgIChiIjphdXRob3JpdHkiLCBhdXRob3JpdHkuZW5jb2RlKCkpLA0KICAgICAgICAgICAgICAgIChiIjpwYXRoIiwgcGF0aC5lbmNvZGUoKSksDQogICAgICAgICAgICAgICAgKGIidXNlci1hZ2VudCIsIGIiaDMtc3BlZWQtcHJvYmUiKSwNCiAgICAgICAgICAgIF0sDQogICAgICAgICAgICBlbmRfc3RyZWFtPVRydWUsDQogICAgICAgICkNCiAgICAgICAgc2VsZi50cmFuc21pdCgpDQoNCiAgICBkZWYgcXVpY19ldmVudF9yZWNlaXZlZChzZWxmLCBldmVudCk6DQogICAgICAgIGZvciBldiBpbiBzZWxmLl9odHRwLmhhbmRsZV9ldmVudChldmVudCk6DQogICAgICAgICAgICBpZiBpc2luc3RhbmNlKGV2LCBIZWFkZXJzUmVjZWl2ZWQpOg0KICAgICAgICAgICAgICAgIHNlbGYuc3RhdHVzID0gZGljdChldi5oZWFkZXJzKS5nZXQoYiI6c3RhdHVzIiwgYiIiKS5kZWNvZGUoKQ0KICAgICAgICAgICAgZWxpZiBpc2luc3RhbmNlKGV2LCBEYXRhUmVjZWl2ZWQpOg0KICAgICAgICAgICAgICAgIHNlbGYubmJ5dGVzICs9IGxlbihldi5kYXRhKQ0KICAgICAgICAgICAgICAgIGlmIGV2LnN0cmVhbV9lbmRlZDoNCiAgICAgICAgICAgICAgICAgICAgc2VsZi5lbmRlZCA9IFRydWUNCiAgICAgICAgaWYgaXNpbnN0YW5jZShldmVudCwgQ29ubmVjdGlvblRlcm1pbmF0ZWQpOg0KICAgICAgICAgICAgc2VsZi5lcnJvciA9IGYidGVybWluYXRlZCBjb2RlPXtldmVudC5lcnJvcl9jb2RlfSByZWFzb249e2V2ZW50LnJlYXNvbl9waHJhc2V9Ig0KDQoNCmFzeW5jIGRlZiBydW4oYXJncyk6DQogICAgY2ZnID0gUXVpY0NvbmZpZ3VyYXRpb24oaXNfY2xpZW50PVRydWUsIGFscG5fcHJvdG9jb2xzPUgzX0FMUE4pDQogICAgY2ZnLnNlcnZlcl9uYW1lID0gYXJncy5zbmkNCiAgICBjZmcudmVyaWZ5X21vZGUgPSBzc2wuQ0VSVF9OT05FDQogICAgY2ZnLm1heF9kYXRhID0gMzIgKiAxMDI0ICogMTAyNA0KICAgIGNmZy5tYXhfc3RyZWFtX2RhdGEgPSAxNiAqIDEwMjQgKiAxMDI0DQogICAgY2ZnLmNvbmdlc3Rpb25fY29udHJvbF9hbGdvcml0aG0gPSAiY3ViaWMiDQogICAgdHJ5Og0KICAgICAgICBhc3luYyB3aXRoIGNvbm5lY3QoDQogICAgICAgICAgICBhcmdzLmhvc3QsIGFyZ3MucG9ydCwgY29uZmlndXJhdGlvbj1jZmcsIGNyZWF0ZV9wcm90b2NvbD1TcGVlZENsaWVudA0KICAgICAgICApIGFzIGNsaWVudDoNCiAgICAgICAgICAgIGNsaWVudC5zdGFydChhcmdzLnNuaSwgYXJncy5wYXRoKQ0KICAgICAgICAgICAgdDAgPSB0aW1lLnRpbWUoKQ0KICAgICAgICAgICAgd2hpbGUgdGltZS50aW1lKCkgLSB0MCA8IGFyZ3MuZHVyYXRpb24gYW5kIG5vdCBjbGllbnQuZW5kZWQgYW5kIG5vdCBjbGllbnQuZXJyb3I6DQogICAgICAgICAgICAgICAgYXdhaXQgYXN5bmNpby5zbGVlcCgwLjEpDQogICAgICAgICAgICBkdCA9IHRpbWUudGltZSgpIC0gdDANCiAgICAgICAgICAgIG1icHMgPSBjbGllbnQubmJ5dGVzIC8gZHQgKiA4IC8gMWU2IGlmIGR0ID4gMCBlbHNlIDANCiAgICAgICAgICAgIHByaW50KA0KICAgICAgICAgICAgICAgIGYiSFRUUC8zIHN0YXR1cz17Y2xpZW50LnN0YXR1c30gYnl0ZXM9e2NsaWVudC5uYnl0ZXN9ICINCiAgICAgICAgICAgICAgICBmIndhbGw9e2R0Oi4yZn1zID0+IHttYnBzOi4xZn0gTWJwcyBlbmRlZD17Y2xpZW50LmVuZGVkfSBlcnI9e2NsaWVudC5lcnJvcn0iDQogICAgICAgICAgICApDQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOg0KICAgICAgICBwcmludChmIkhUVFAvMyBmYWlsZWQ6IHt0eXBlKGUpLl9fbmFtZV9ffToge2V9IikNCg0KDQpkZWYgbWFpbigpOg0KICAgIGFwID0gYXJncGFyc2UuQXJndW1lbnRQYXJzZXIoKQ0KICAgIGFwLmFkZF9hcmd1bWVudCgiLS1ob3N0IiwgcmVxdWlyZWQ9VHJ1ZSkNCiAgICBhcC5hZGRfYXJndW1lbnQoIi0tcG9ydCIsIHR5cGU9aW50LCBkZWZhdWx0PTE2NjY2KQ0KICAgIGFwLmFkZF9hcmd1bWVudCgiLS1zbmkiLCByZXF1aXJlZD1UcnVlKQ0KICAgIGFwLmFkZF9hcmd1bWVudCgiLS1wYXRoIiwgZGVmYXVsdD0iL3JyLmltZyIpDQogICAgYXAuYWRkX2FyZ3VtZW50KCItLWR1cmF0aW9uIiwgdHlwZT1mbG9hdCwgZGVmYXVsdD04LjApDQogICAgYXJncyA9IGFwLnBhcnNlX2FyZ3MoKQ0KICAgIGFzeW5jaW8ucnVuKHJ1bihhcmdzKSkNCg0KDQppZiBfX25hbWVfXyA9PSAiX19tYWluX18iOg0KICAgIG1haW4oKQ0K"))
-          PY
           set +e
-          for N in 1 4 8; do
-            echo "== parallel h3slow x$N =="
-            rm -f h3p_*.log
-            for i in $(seq 1 $N); do
-              python3 h3_speed.py --host 27.13.114.42 --port 16666 --sni h3slow.240309.xyz --path /rr.img --duration 8 > h3p_$i.log 2>&1 &
-            done
-            wait
-            cat h3p_*.log
+          for d in speedtest.240309.xyz iqiyi.240309.xyz baseline.240309.xyz; do
+            echo "== $d =="
+            curl -s --max-time 10 -o /dev/null -w "code=%{http_code} bytes=%{size_download} Bps=%{speed_download} ip=%{remote_ip}\n" --resolve $d:16666:27.13.114.42 "https://$d:16666/rr.img"
           done

@@ -7,35 +7,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Full TCP port block-map scan v2
+      - name: Port scan diagnostics
         run: |
-          set -x
+          set -u
           IP=$(dig +short nas.240309.xyz | tail -1)
-          echo "scanning target: $IP"
+          echo "target: $IP"
           which nmap || sudo apt-get install -y nmap
-          sudo nmap -sT -Pn -n -T4 --min-rate 2500 --max-retries 1 -p- "$IP" -oX /tmp/scan.xml -oG /tmp/scan.grep
-          echo "xml size: $(wc -c < /tmp/scan.xml)"
+          echo "--- targeted sanity scan ---"
+          sudo nmap -sT -Pn -n -r -p80,443,8080,8443,16666,9999,5000,9443,15200 "$IP" | tail -20
+          echo "--- full scan ---"
+          sudo nmap -sT -Pn -n -T4 --min-rate 2000 --max-retries 1 -p1-65535 "$IP" -oX /tmp/scan.xml > /tmp/nmap.stdout 2> /tmp/nmap.stderr
+          echo "nmap exit=$?"
+          echo "--- stderr tail ---"; tail -5 /tmp/nmap.stderr
+          echo "--- stdout tail ---"; tail -8 /tmp/nmap.stdout
+          echo "xml bytes: $(wc -c < /tmp/scan.xml)"
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET
+          import xml.etree.ElementTree as ET, collections, re
           root = ET.parse('/tmp/scan.xml').getroot()
           ports = root.findall('.//port')
           print("total ports in xml:", len(ports))
-          open_p, filt, closed = [], [], []
-          for p in ports:
-              port = int(p.get('portid'))
-              st = p.find('state').get('state')
-              if st == 'open': open_p.append(port)
-              elif st == 'closed': closed.append(port)
-              else: filt.append(port)
+          c = collections.Counter(p.find('state').get('state') for p in ports)
+          print("states:", dict(c))
+          filt = sorted(int(p.get('portid')) for p in ports if p.find('state').get('state')=='filtered')
+          openp = sorted(int(p.get('portid')) for p in ports if p.find('state').get('state')=='open')
           def ranges(ps):
               out, s, e = [], None, None
-              for x in sorted(ps):
+              for x in ps:
                   if s is None: s = e = x
                   elif x == e + 1: e = x
                   else: out.append((s,e)); s = e = x
               if s is not None: out.append((s,e))
               return ", ".join(f"{a}-{b}" if a!=b else str(a) for a,b in out)
-          print("OPEN:", ranges(open_p) if open_p else "(none)")
-          print("FILTERED ranges:", ranges(filt) if filt else "(none)")
-          print("CLOSED count:", len(closed), "sample:", ranges(closed[:40]) if closed else "-")
+          print("OPEN:", ranges(openp) if openp else "-")
+          print("FILTERED ranges:", ranges(filt) if filt else "-")
           PY

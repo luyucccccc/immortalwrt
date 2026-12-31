@@ -1,0 +1,31 @@
+name: speedtest-matrix
+on:
+  workflow_dispatch:
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download speed matrix over IPv4 via domain SNI
+        run: |
+          set -u
+          echo "runner egress check:"
+          curl -s --max-time 10 https://api.ipify.org && echo
+          domains="speedtest2 mytest speed testspeed speed-test ooklaserver librespeed speedtestcn cfspeed baseline"
+          printf "%-14s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
+          for d in $domains; do
+            url="https://${d}.240309.xyz:16666/rr.img"
+            out=$(curl -k -o /dev/null -sS --max-time 20 \
+                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
+            sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
+            code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
+            rip=$(echo "$out" | awk -F'|' 'NF==4{print $3}')
+            sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
+            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$'; then
+              mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
+              printf "%-14s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+            else
+              printf "%-14s %10s %8s %12s %s\n" "$d" "-" "-" "-" "err: $out"
+            fi
+          done

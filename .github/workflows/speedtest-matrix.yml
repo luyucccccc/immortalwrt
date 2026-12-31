@@ -7,37 +7,55 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Port scan diagnostics
+      - name: Async full port classifier
         run: |
-          set -u
           IP=$(dig +short nas.240309.xyz | tail -1)
           echo "target: $IP"
-          which nmap || sudo apt-get install -y nmap
-          echo "--- targeted sanity scan ---"
-          sudo nmap -sT -Pn -n -r -p80,443,8080,8443,16666,9999,5000,9443,15200 "$IP" | tail -20
-          echo "--- full scan ---"
-          sudo nmap -sT -Pn -n -T4 --min-rate 2000 --max-retries 1 -p1-65535 "$IP" -oX /tmp/scan.xml > /tmp/nmap.stdout 2> /tmp/nmap.stderr
-          echo "nmap exit=$?"
-          echo "--- stderr tail ---"; tail -5 /tmp/nmap.stderr
-          echo "--- stdout tail ---"; tail -8 /tmp/nmap.stdout
-          echo "xml bytes: $(wc -c < /tmp/scan.xml)"
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET, collections, re
-          root = ET.parse('/tmp/scan.xml').getroot()
-          ports = root.findall('.//port')
-          print("total ports in xml:", len(ports))
-          c = collections.Counter(p.find('state').get('state') for p in ports)
-          print("states:", dict(c))
-          filt = sorted(int(p.get('portid')) for p in ports if p.find('state').get('state')=='filtered')
-          openp = sorted(int(p.get('portid')) for p in ports if p.find('state').get('state')=='open')
+          import asyncio, ipaddress
+          IP = open('/dev/stdin').read() if False else None
+          PY
+          python3 - "$IP" <<'PY'
+          import asyncio, sys
+          IP = sys.argv[1]
+          results = {"open": [], "refused": [], "timeout": [], "other": []}
+          sem = asyncio.Semaphore(1000)
+          async def probe(port):
+              async with sem:
+                  try:
+                    fut = asyncio.open_connection(IP, port)
+                    r, w = await asyncio.wait_for(fut, timeout=3)
+                    w.close()
+                    results["open"].append(port)
+                  except (ConnectionRefusedError, OSError) as e:
+                    if isinstance(e, ConnectionRefusedError): results["refused"].append(port)
+                    elif isinstance(e, asyncio.TimeoutError): results["timeout"].append(port)
+                    else:
+                        # errno-based classification
+                        import errno
+                        if getattr(e, 'errno', None) in (errno.ETIMEDOUT, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EFILTER, 10060 if hasattr(errno,'WSAEWOULDBLOCK') else -1):
+                            results["timeout"].append(port)
+                        else:
+                            results["refused"].append(port)
+                  except asyncio.TimeoutError:
+                    results["timeout"].append(port)
+                  except Exception:
+                    results["other"].append(port)
+          async def main():
+              await asyncio.gather(*(probe(p) for p in range(1, 65536)))
+          asyncio.run(main())
           def ranges(ps):
               out, s, e = [], None, None
-              for x in ps:
+              for x in sorted(ps):
                   if s is None: s = e = x
                   elif x == e + 1: e = x
                   else: out.append((s,e)); s = e = x
               if s is not None: out.append((s,e))
               return ", ".join(f"{a}-{b}" if a!=b else str(a) for a,b in out)
-          print("OPEN:", ranges(openp) if openp else "-")
-          print("FILTERED ranges:", ranges(filt) if filt else "-")
+          for k in results:
+              print(k, len(results[k]))
+          print("OPEN:", ranges(results["open"]) or "-")
+          print("TIMEOUT(drop=ISP block):", ranges(results["timeout"]) or "-")
+          print("OTHER:", ranges(results["other"]) or "-")
+          print("sample refused:", ranges(results["refused"][:30]))
           PY

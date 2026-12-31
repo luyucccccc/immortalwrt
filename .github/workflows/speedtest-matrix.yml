@@ -3,59 +3,27 @@ on:
   workflow_dispatch:
 
 jobs:
-  scan:
+  matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
-      - name: Async full port classifier
+      - name: Keyword round 7
         run: |
-          IP=$(dig +short nas.240309.xyz | tail -1)
-          echo "target: $IP"
-          python3 - <<'PY'
-          import asyncio, ipaddress
-          IP = open('/dev/stdin').read() if False else None
-          PY
-          python3 - "$IP" <<'PY'
-          import asyncio, sys
-          IP = sys.argv[1]
-          results = {"open": [], "refused": [], "timeout": [], "other": []}
-          sem = asyncio.Semaphore(1000)
-          async def probe(port):
-              async with sem:
-                  try:
-                    fut = asyncio.open_connection(IP, port)
-                    r, w = await asyncio.wait_for(fut, timeout=3)
-                    w.close()
-                    results["open"].append(port)
-                  except (ConnectionRefusedError, OSError) as e:
-                    if isinstance(e, ConnectionRefusedError): results["refused"].append(port)
-                    elif isinstance(e, asyncio.TimeoutError): results["timeout"].append(port)
-                    else:
-                        # errno-based classification
-                        import errno
-                        if getattr(e, 'errno', None) in (errno.ETIMEDOUT, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EFILTER, 10060 if hasattr(errno,'WSAEWOULDBLOCK') else -1):
-                            results["timeout"].append(port)
-                        else:
-                            results["refused"].append(port)
-                  except asyncio.TimeoutError:
-                    results["timeout"].append(port)
-                  except Exception:
-                    results["other"].append(port)
-          async def main():
-              await asyncio.gather(*(probe(p) for p in range(1, 65536)))
-          asyncio.run(main())
-          def ranges(ps):
-              out, s, e = [], None, None
-              for x in sorted(ps):
-                  if s is None: s = e = x
-                  elif x == e + 1: e = x
-                  else: out.append((s,e)); s = e = x
-              if s is not None: out.append((s,e))
-              return ", ".join(f"{a}-{b}" if a!=b else str(a) for a,b in out)
-          for k in results:
-              print(k, len(results[k]))
-          print("OPEN:", ranges(results["open"]) or "-")
-          print("TIMEOUT(drop=ISP block):", ranges(results["timeout"]) or "-")
-          print("OTHER:", ranges(results["other"]) or "-")
-          print("sample refused:", ranges(results["refused"][:30]))
-          PY
+          set -u
+          domains="qqmusic kugou kuwo netease music 163 spotify qqvideo vqq qqlive tencentvideo imgo wasu cibn newtv sohutv ixigua byteimg bytedance douyinpic douyucdn huoshan weibo weibocdn zhihu zhimg douban xiaohongshu xhscdn toutiao baidu bdimg baidustatic taobao tmall alicdn aliyun jd jdcdn pinduoduo qiniu upyun qcloud tencentcloud huaweicloud wangsu chinacache quantil cdnetworks qqgame tencentgame neteasegame mihoyo hoyoverse genshin google gstatic android gvt1 microsoft cmcc cmvideo cmnet wo speed qq tencent"
+          printf "%-16s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
+          for d in $domains; do
+            url="https://${d}.240309.xyz:16666/rr.img"
+            out=$(curl -k -o /dev/null -sS --connect-timeout 5 --max-time 8 \
+                  -w "%{speed_download}|%{http_code}|%{remote_ip}|%{size_download}" "$url" 2>&1 || true)
+            sp=$(echo "$out" | awk -F'|' 'NF==4{print $1}')
+            code=$(echo "$out" | awk -F'|' 'NF==4{print $2}')
+            rip=$(echo "$out" | awk -F'|' 'NF==4{print $3}')
+            sz=$(echo "$out" | awk -F'|' 'NF==4{print $4}')
+            if echo "$sp" | grep -qE '^[0-9]+\.?[0-9]*$' && [ "$code" != "404" ]; then
+              mbps=$(awk "BEGIN{printf \"%.1f\", $sp/125000}")
+              printf "%-16s %10s %8s %12s %s\n" "$d" "$mbps" "$code" "$rip" "bytes=$sz"
+            else
+              printf "%-16s %10s %8s %12s %s\n" "$d" "-" "$code" "-" "no-rule/err: $out"
+            fi
+          done

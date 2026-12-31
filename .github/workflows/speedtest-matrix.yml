@@ -12,7 +12,7 @@ jobs:
           set -u
           echo "runner egress check:"
           curl -s --max-time 10 https://api.ipify.org && echo
-          domains="speedtest2 mytest speed testspeed speed-test ooklaserver librespeed speedtestcn cfspeed baseline"
+          domains="speedtest"
           printf "%-14s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"

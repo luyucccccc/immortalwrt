@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Keyword round 8
+      - name: Keyword round 9
         run: |
           set -u
-          domains="gtimg qpic qzone qlogo txcdn txvideo wechat wx qqmail exmail dldir1 dldir2 txc wemeet tencentmeeting alipay alipayobjects tbcdn taobaocdn tbcache alikunlun dingtalk bdurl baidupan bdpan 126 127 163yun woitv wopay woyun i71 qyapi zoom feishu meeting xueersi zuoyebang yuanfudao classin chaoxing zhihuishu icourse163 wow lol garena leigod uu qiyou"
+          domains="aws azure oracle ibm samsung oppo vivo honor realme oneplus psn xbox nintendo uplay gog ea ubisoft adobe office office365 icloud itunes appstore huawei? weibo? test control"
           printf "%-16s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"

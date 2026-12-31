@@ -3,21 +3,38 @@ on:
   workflow_dispatch:
 
 jobs:
-  matrix:
+  udp:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Verify whitelist aliases from internet
+      - name: UDP inbound throughput test
         run: |
-          set +e
-          echo "== alias status (no -k: full TLS verify) =="
-          for h in lucky op pve dsm nas emby jellyfin mp qb; do
-            out=$(curl -sS -o /dev/null --connect-timeout 6 --max-time 12 \
-              -w "%{http_code}|%{ssl_verify_result}|%{time_total}|%{size_download}" \
-              "https://${h}.speedtest.240309.xyz:16666/" 2>&1)
-            echo "${h}.speedtest.240309.xyz -> $out"
-          done
-          echo "== whitelist speed proof (speedtest.240309.xyz:16666/rr.img) =="
-          curl -ksS -o /dev/null --connect-timeout 5 --max-time 8 \
-            -w "speed=%{speed_download} bytes=%{size_download}\n" \
-            "https://speedtest.240309.xyz:16666/rr.img"
+          python3 - <<'PY'
+          import socket, time
+          IP, PORT = "27.13.114.42", 16666
+          s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+          s.settimeout(3)
+          got = False
+          for i in range(3):
+              s.sendto(b"REQ", (IP, PORT))
+              try:
+                  d, a = s.recvfrom(65535)
+                  print("REPLY from", a, len(d), "bytes")
+                  got = True
+                  break
+              except socket.timeout:
+                  print("no reply yet", i)
+          if not got:
+              raise SystemExit("UDP no reply -> port blocked or no forward")
+          s.settimeout(1)
+          t0 = time.time()
+          total = len(d)
+          while time.time() - t0 < 7:
+              try:
+                  d, a = s.recvfrom(65535)
+                  total += len(d)
+              except socket.timeout:
+                  pass
+          dt = time.time() - t0
+          print("UDP inbound throughput: %d bytes in %.2fs = %.1f Mbps" % (total, dt, total/dt*8/1e6))
+          PY

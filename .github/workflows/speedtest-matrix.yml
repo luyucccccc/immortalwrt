@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Keyword round 7
+      - name: Keyword round 8
         run: |
           set -u
-          domains="qqmusic kugou kuwo netease music 163 spotify qqvideo vqq qqlive tencentvideo imgo wasu cibn newtv sohutv ixigua byteimg bytedance douyinpic douyucdn huoshan weibo weibocdn zhihu zhimg douban xiaohongshu xhscdn toutiao baidu bdimg baidustatic taobao tmall alicdn aliyun jd jdcdn pinduoduo qiniu upyun qcloud tencentcloud huaweicloud wangsu chinacache quantil cdnetworks qqgame tencentgame neteasegame mihoyo hoyoverse genshin google gstatic android gvt1 microsoft cmcc cmvideo cmnet wo speed qq tencent"
+          domains="gtimg qpic qzone qlogo txcdn txvideo wechat wx qqmail exmail dldir1 dldir2 txc wemeet tencentmeeting alipay alipayobjects tbcdn taobaocdn tbcache alikunlun dingtalk bdurl baidupan bdpan 126 127 163yun woitv wopay woyun i71 qyapi zoom feishu meeting xueersi zuoyebang yuanfudao classin chaoxing zhihuishu icourse163 wow lol garena leigod uu qiyou"
           printf "%-16s %10s %8s %12s %s\n" "domain" "Mbps" "code" "remote_ip" "note"
           for d in $domains; do
             url="https://${d}.240309.xyz:16666/rr.img"

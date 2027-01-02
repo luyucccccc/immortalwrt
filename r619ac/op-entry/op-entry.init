@@ -101,6 +101,7 @@ apply() {
 
 	# Keep root path 403 regardless of gate state
 	rm -f /www/index.html
+	uci -q set uhttpd.main.no_dirlists='1'
 
 	uci commit uhttpd
 	if [ "$need_restart" = "1" ]; then

@@ -131,6 +131,14 @@ jobs:
           # Regenerate board.json so LuCI Port status always has lan/wan port mapping
           /bin/board_detect /etc/board.json 2>/dev/null || true
 
+          # Default LAN address for this home network (applies on sysupgrade -n)
+          if [ -f /etc/config/network ]; then
+            uci set network.lan.ipaddr='10.10.10.10'
+            uci set network.lan.netmask='255.255.255.0'
+            uci commit network
+          fi
+
+
           # Radio-only wireless config: load ath10k firmware so hwmon exposes SoC
           # temperature, without creating any wifi-iface / SSID / hostapd instance.
           cat > /etc/config/wireless <<'WEOF'

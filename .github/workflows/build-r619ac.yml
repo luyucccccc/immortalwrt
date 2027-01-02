@@ -131,13 +131,13 @@ jobs:
           # Regenerate board.json so LuCI Port status always has lan/wan port mapping
           /bin/board_detect /etc/board.json 2>/dev/null || true
 
-          # Default LAN address for this home network (applies on sysupgrade -n)
-          if [ -f /etc/config/network ]; then
-            uci set network.lan.ipaddr='10.10.10.10'
-            uci set network.lan.netmask='255.255.255.0'
-            uci commit network
+          # Default root password: "root" (only fills in the stock empty hash,
+          # never overwrites a password the user already set)
+          if grep -q '^root::' /etc/shadow 2>/dev/null; then
+            sed -i 's|^root::.*$|root:$1$r619acwr$7SeBr0y8tMAWCWPrud.Ya.:0:0:99999:7:::|' /etc/shadow
           fi
 
+          # LAN address stays stock 192.168.1.1 (no override injected here)
 
           # Radio-only wireless config: load ath10k firmware so hwmon exposes SoC
           # temperature, without creating any wifi-iface / SSID / hostapd instance.

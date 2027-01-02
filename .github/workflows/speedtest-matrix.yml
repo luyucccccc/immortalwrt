@@ -7,26 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: UNM public proxy music streaming test
+      - name: UNM public proxy bucket curve
         run: |
           set +e
-          PROXY=http://27.13.114.42:15200
-          echo "== 1. API via public UNM proxy =="
-          curl -s -m 20 --noproxy "" -x $PROXY "http://music.163.com/api/song/enhance/player/url?id=254141&ids=%5B254141%5D&br=999000" -o api.json -w "code=%{http_code} time=%{time_total}s\n"
-          head -c 200 api.json; echo
-          URL=$(python3 -c "import json;print(json.load(open('api.json'))['data'][0]['url'])" 2>/dev/null)
-          echo "URL len ${#URL}"
-          echo "== 2. Stream FLAC via public UNM proxy (20s) =="
-          curl -s -k -m 20 --noproxy "" -x $PROXY -o /dev/null -w "code=%{http_code} bytes=%{size_download} Bps=%{speed_download} ttfb=%{time_starttransfer}s\n" "$URL"
-          echo "== 3. Stream FLAC via public UNM proxy (first 3s burst) =="
-          curl -s -k -m 3 --noproxy "" -x $PROXY -o /dev/null -w "code=%{http_code} bytes=%{size_download} Bps=%{speed_download}\n" "$URL"
-          echo "== 4. Direct migu CDN from runner (10s, control) =="
-          MIGU=$(python3 - "$URL" <<'PY'
-          import sys, base64
-          u=sys.argv[1]
-          seg=u.split("/package/",1)[1].rsplit("/",1)[0]
-          print(base64.urlsafe_b64decode(seg+"="*((4-len(seg)%4)%4)).decode())
+          python3 - <<'PY'
+          import base64
+          open("unm_bucket.py","wb").write(base64.b64decode("aW1wb3J0IHN5cywgc3NsLCB0aW1lLCBqc29uLCB1cmxsaWIucmVxdWVzdApwcm94eT1zeXMuYXJndlsxXTsgZHVyPWludChzeXMuYXJndlsyXSkgaWYgbGVuKHN5cy5hcmd2KT4yIGVsc2UgMjAKcGg9eyJodHRwIjpwcm94eSwiaHR0cHMiOnByb3h5fQpvcD11cmxsaWIucmVxdWVzdC5idWlsZF9vcGVuZXIodXJsbGliLnJlcXVlc3QuUHJveHlIYW5kbGVyKHBoKSwgdXJsbGliLnJlcXVlc3QuSFRUUFNIYW5kbGVyKGNvbnRleHQ9c3NsLl9jcmVhdGVfdW52ZXJpZmllZF9jb250ZXh0KCkpKQphcGk9Imh0dHA6Ly9tdXNpYy4xNjMuY29tL2FwaS9zb25nL2VuaGFuY2UvcGxheWVyL3VybD9pZD0yNTQxNDEmaWRzPSU1QjI1NDE0MSU1RCZicj05OTkwMDAiCnI9b3Aub3Blbih1cmxsaWIucmVxdWVzdC5SZXF1ZXN0KGFwaSwgaGVhZGVycz17IlVzZXItQWdlbnQiOiJNb3ppbGxhLzUuMCJ9KSwgdGltZW91dD0yNSkKZD1qc29uLmxvYWRzKHIucmVhZCgpLmRlY29kZSgpKVsiZGF0YSJdWzBdCnU9ZFsidXJsIl07IHByaW50KCJzaXplIixkLmdldCgic2l6ZSIpLCJ0eXBlIixkLmdldCgidHlwZSIpKQp0MD10aW1lLnRpbWUoKTsgcj1vcC5vcGVuKHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QodSwgaGVhZGVycz17IlVzZXItQWdlbnQiOiJNb3ppbGxhLzUuMCJ9KSwgdGltZW91dD0yNSkKcHJpbnQoInR0ZmIiLCByb3VuZCh0aW1lLnRpbWUoKS10MCwyKSwgInN0YXR1cyIsIHIuc3RhdHVzKQp0b3RhbD0wOyBtYXJrPXRpbWUudGltZSgpOyBidWNrZXQ9MAp3aGlsZSB0aW1lLnRpbWUoKS10MDxkdXI6CiAgICBiPXIucmVhZCg2NTUzNikKICAgIGlmIG5vdCBiOiBicmVhawogICAgYnVja2V0Kz1sZW4oYik7IHRvdGFsKz1sZW4oYikKICAgIG5vdz10aW1lLnRpbWUoKQogICAgaWYgbm93LW1hcms+PTI6CiAgICAgICAgcHJpbnQoZiJ0PXtub3ctdDA6NS4xZn1zIGJ1Y2tldD17YnVja2V0LzIvMTAyNDo3LjFmfSBLQi9zIGF2Zz17dG90YWwvKG5vdy10MCkvMTAyNDo3LjFmfSBLQi9zIHRvdGFsPXt0b3RhbH0iKQogICAgICAgIG1hcms9bm93OyBidWNrZXQ9MApwcmludCgiRE9ORSB0b3RhbCIsIHRvdGFsLCAic2VjIiwgcm91bmQodGltZS50aW1lKCktdDAsMSksICJhdmcgS0IvcyIsIHJvdW5kKHRvdGFsLyh0aW1lLnRpbWUoKS10MCkvMTAyNCwxKSkK"))
           PY
-          )
-          curl -s -m 10 --noproxy "" -o /dev/null -w "code=%{http_code} bytes=%{size_download} Bps=%{speed_download} ip=%{remote_ip}\n" "$MIGU"
+          python3 unm_bucket.py http://27.13.114.42:15200 24
           exit 0

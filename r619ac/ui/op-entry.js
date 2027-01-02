@@ -10,7 +10,7 @@ function normalizeEntry(v) {
 return view.extend({
 	render() {
 		const map = new form.Map('op-entry', _('安全入口'),
-			_('自定义 LuCI 管理入口。启用后仅可通过下方设置的入口路径访问管理页面，默认路径 /cgi-bin/luci 与网站根目录 / 均返回 403。'));
+			_('自定义 LuCI 管理入口。启用后仅可通过下方设置的入口路径访问管理页面，默认路径 /cgi-bin/luci 与网站根目录 / 返回 403；未启用时可直接通过 80 端口正常访问。'));
 		this.map = map;
 
 		const s = map.section(form.NamedSection, 'main', 'op-entry', _('安全入口设置'));
@@ -20,7 +20,7 @@ return view.extend({
 		o.disabled = '0';
 		o.default = '0';
 		o.rmempty = false;
-		o.description = _('开启后启用入口门禁；关闭后恢复标准 /cgi-bin/luci 访问。');
+		o.description = _('开启后启用入口门禁；关闭后恢复标准访问（http://路由器IP/ 与 /cgi-bin/luci/ 均可直接登录）。');
 
 		o = s.option(form.Value, 'entry', _('自定义入口路径'));
 		o.default = '/op';
@@ -39,20 +39,24 @@ return view.extend({
 		};
 
 		return map.render().then((node) => {
-			const enabled = map.data.get('op-entry', 'main', 'enabled');
+			const isOn = String(map.data.get('op-entry', 'main', 'enabled')) === '1';
 			const entry = '/' + normalizeEntry(map.data.get('op-entry', 'main', 'entry'));
-			const url = location.protocol + '//' + location.host + entry + '/';
+			const rootUrl = location.protocol + '//' + location.host + '/';
+			const entryUrl = location.protocol + '//' + location.host + entry + '/';
+			const current = isOn ? entryUrl : rootUrl;
 
 			const info = E('div', { class: 'cbi-section' }, [
 				E('h3', {}, _('当前状态')),
 				E('p', {}, [
-					String(enabled) === '1' ? _('已启用') : _('未启用'),
+					isOn ? _('已启用') : _('未启用'),
 					' · ',
-					_('入口地址：'),
-					E('a', { href: url }, url)
+					isOn ? _('入口地址：') : _('访问地址：'),
+					E('a', { href: current }, current)
 				]),
 				E('p', { class: 'cbi-section-descr' },
-					_('提示：启用前请先收藏入口地址；关闭安全入口后可直接使用 /cgi-bin/luci/ 登录。网站根目录 / 始终返回 403。'))
+					isOn
+						? _('提示：启用后仅可通过上方入口地址访问管理页面，/cgi-bin/luci 与根目录 / 返回 403；请先收藏入口地址。')
+						: _('提示：未启用时可直接通过 http://路由器IP/（80 端口）或 /cgi-bin/luci/ 访问管理页面。'))
 			]);
 
 			node.insertBefore(info, node.firstChild);
@@ -68,14 +72,16 @@ return view.extend({
 		return this.map.save(null, true)
 			.then(() => ui.changes.apply(mode == '0'))
 			.then(() => {
-				const enabled = this.map.data.get('op-entry', 'main', 'enabled');
+				const enabled = String(this.map.data.get('op-entry', 'main', 'enabled')) === '1';
 				const entry = '/' + normalizeEntry(this.map.data.get('op-entry', 'main', 'entry'));
+				const rootUrl = location.protocol + '//' + location.host + '/';
 				const url = location.protocol + '//' + location.host + entry + '/';
-				if (String(enabled) === '1') {
+				if (enabled) {
 					ui.addTimeLimitedNotification(_('安全入口已生效'), [E('p', {}, [E('a', { href: url }, url)])], 8000, 'info');
 					setTimeout(() => { location.href = url; }, 1500);
 				} else {
-					ui.addTimeLimitedNotification(_('安全入口已关闭'), [E('p', {}, _('可通过 /cgi-bin/luci/ 访问管理页面'))], 6000, 'info');
+					ui.addTimeLimitedNotification(_('安全入口已关闭'), [E('p', {}, [E('a', { href: rootUrl }, rootUrl)])], 6000, 'info');
+					setTimeout(() => { location.href = rootUrl; }, 1500);
 				}
 			});
 	}

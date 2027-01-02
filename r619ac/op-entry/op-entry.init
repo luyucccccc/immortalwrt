@@ -1,11 +1,13 @@
 #!/bin/sh /etc/rc.common
 # Optional, customizable LuCI security entry gate.
 # Config: /etc/config/op-entry (enabled, entry)
-# When enabled: /www/cgi-bin/luci is wrapped with a token gate; only the
-# configured entry path (/<entry> or /cgi-bin/<entry>) or a valid op_entry
-# cookie can reach LuCI. All other web paths return 403.
-# When disabled: pristine /rom/www/cgi-bin/luci is restored and the alias is
-# removed; /www/index.html stays removed so the root path remains 403.
+# When enabled: /www/cgi-bin/luci is wrapped with a token gate and
+# /www/index.html is removed + no_dirlists=1, so only the configured entry
+# path (/<entry> or /cgi-bin/<entry>) or a valid op_entry cookie can reach
+# LuCI; the root path and the default LuCI path return 403.
+# When disabled: pristine /rom/www/cgi-bin/luci and /rom/www/index.html are
+# restored, no_dirlists is removed and the alias is deleted, so port 80 is
+# directly usable (http://<lan-ip>/ redirects to /cgi-bin/luci/).
 
 START=99
 
@@ -15,6 +17,8 @@ TPL=/usr/share/r619ac-op-entry/gate.tpl.uc
 [ -s "$TPL" ] || TPL="$OPDIR/gate.tpl.uc"
 ORIG_CGI=/rom/www/cgi-bin/luci
 CGI=/www/cgi-bin/luci
+ORIG_INDEX=/rom/www/index.html
+INDEX=/www/index.html
 TMP_CGI=/tmp/.op-entry-luci.cgi
 
 read_cfg() {
@@ -84,6 +88,14 @@ apply() {
 			uci commit ttyd
 			/etc/init.d/ttyd stop >/dev/null 2>&1 || true
 		fi
+
+		# Gate on: hide the landing page and forbid directory listings so
+		# that GET / returns 403 (there is no index file left).
+		rm -f "$INDEX"
+		if [ "$(uci -q get uhttpd.main.no_dirlists)" != "1" ]; then
+			uci -q set uhttpd.main.no_dirlists='1'
+			need_restart=1
+		fi
 	else
 		if [ -f "$ORIG_CGI" ]; then
 			if ! cmp -s "$ORIG_CGI" "$CGI"; then
@@ -92,16 +104,25 @@ apply() {
 				need_restart=1
 			fi
 		fi
+		# Gate off: restore the stock landing page so http://<lan-ip>/ works
+		# directly and redirects to /cgi-bin/luci/.
+		if [ -f "$ORIG_INDEX" ]; then
+			if ! cmp -s "$ORIG_INDEX" "$INDEX" 2>/dev/null; then
+				cp -f "$ORIG_INDEX" "$INDEX"
+				chmod 644 "$INDEX"
+				need_restart=1
+			fi
+		fi
+		if [ -n "$(uci -q get uhttpd.main.no_dirlists)" ]; then
+			uci -q delete uhttpd.main.no_dirlists
+			need_restart=1
+		fi
 		# Restore default ubus prefix when gate is off
 		if [ "$(uci -q get uhttpd.main.ubus_prefix)" != "/ubus" ]; then
 			uci -q set uhttpd.main.ubus_prefix='/ubus'
 			need_restart=1
 		fi
 	fi
-
-	# Keep root path 403 regardless of gate state
-	rm -f /www/index.html
-	uci -q set uhttpd.main.no_dirlists='1'
 
 	uci commit uhttpd
 	if [ "$need_restart" = "1" ]; then
